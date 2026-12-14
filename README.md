@@ -6,8 +6,12 @@
 [![runtime dependencies](https://img.shields.io/badge/runtime_dependencies-0-success)](package.json)
 [![license](https://img.shields.io/npm/l/@npora/request.svg)](LICENSE)
 
-[Website & live playground](https://request.npora.live/) ·
-[API reference](https://github.com/npora/request/blob/main/docs/api.md) ·
+[Website](https://request.npora.live/) ·
+[Features](https://request.npora.live/features/) ·
+[Configuration](https://request.npora.live/docs/) ·
+[API reference](https://request.npora.live/api/) ·
+[Playground](https://request.npora.live/playground/) ·
+[中文文档](https://request.npora.live/zh-cn/docs/) ·
 [Changelog](https://github.com/npora/request/blob/main/CHANGELOG.md)
 
 A production-focused, TypeScript-first HTTP client built on the standard Fetch
@@ -20,7 +24,7 @@ has zero runtime dependencies.
 | Goal | Documentation |
 | --- | --- |
 | Send the first request | [Quick start](#quick-start) |
-| Try real requests in the browser | [Live playground](https://request.npora.live/#playground) |
+| Try real requests in the browser | [Live playground](https://request.npora.live/playground/) |
 | Develop or deploy the website | [Online site and Cloudflare guide](https://github.com/npora/online/tree/main/request) |
 | Move an existing Axios client | [Axios migration guide](https://github.com/npora/request/blob/main/docs/axios-migration.md) |
 | Consume SSE or NDJSON | [Streaming responses](#streaming-responses) |
@@ -35,7 +39,12 @@ has zero runtime dependencies.
 
 ## Live playground
 
-Try the library at **[request.npora.live](https://request.npora.live/#playground)**.
+Open the [playground](https://request.npora.live/playground/) or
+[中文在线实验室](https://request.npora.live/zh-cn/playground/), select a scenario,
+and run it. The links below select a scenario without sending a request.
+To see how runtime validation works, run the JSON example first, then run
+the schema example and inspect the field-level issues.
+
 The console builds the request client from a pinned commit in this repository
 and makes real same-origin requests to Cloudflare Pages Functions. Its displayed
 version comes from the package manifest. Existing examples using `https://www.npora.live/api`
@@ -44,16 +53,16 @@ remain supported through the Npora site's compatibility endpoint. Use
 
 | Scenario | What to observe |
 | --- | --- |
-| JSON requests | A complete user object returned by `GET`. |
-| Runtime validation | Invalid fields rejected with `SCHEMA_ERROR` and field-level issues. |
-| Content-bearing queries | An actual HTTP `QUERY` request carrying nested JSON filters. |
-| SSE | Three events consumed incrementally, with connection state and cancellation. |
-| NDJSON | Records parsed and validated one at a time. |
-| Retry | Two `503` responses followed by a successful third attempt. |
-| Timeout and circuit breaking | `TIMEOUT_ERROR`, then `CIRCUIT_OPEN` without another network request. |
-| Transfer progress | A one-MiB upload in acknowledged 64-KiB parts and a paced one-MiB download. |
-| Authentication | Two expired-token requests sharing one refresh before replay. |
-| Traffic control | Actual IP-limit observations, a labelled `429` recovery probe, queueing and local `RATE_LIMIT`. |
+| [JSON requests](https://request.npora.live/playground/?scenario=get) | A complete user object returned by `GET`. |
+| [Runtime validation](https://request.npora.live/playground/?scenario=schema) | Invalid fields rejected with `SCHEMA_ERROR` and field-level issues. |
+| [Content-bearing queries](https://request.npora.live/playground/?scenario=query) | An actual HTTP `QUERY` request carrying nested JSON filters. |
+| [SSE](https://request.npora.live/playground/?scenario=sse) | Three events consumed incrementally, with connection state and cancellation. |
+| [NDJSON](https://request.npora.live/playground/?scenario=ndjson) | Records parsed and validated one at a time. |
+| [Retry](https://request.npora.live/playground/?scenario=retry) | Two `503` responses followed by a successful third attempt. |
+| [Timeout and circuit breaking](https://request.npora.live/playground/?scenario=timeout) | `TIMEOUT_ERROR`, then `CIRCUIT_OPEN` without another network request. |
+| [Transfer progress](https://request.npora.live/playground/?scenario=transfer) | A one-MiB upload in acknowledged 64-KiB parts and a paced one-MiB download. |
+| [Authentication](https://request.npora.live/playground/?scenario=auth) | Two expired-token requests sharing one refresh before replay. |
+| [Traffic control](https://request.npora.live/playground/?scenario=traffic) | Actual IP-limit observations, a labelled `429` recovery probe, queueing and local `RATE_LIMIT`. |
 
 Failures are deliberately generated for these demonstrations. The upload
 splitting is application code composed with the upload plugin. Real IP limits
@@ -711,7 +720,7 @@ allowlist, and size budgets.
 
 ## Documentation
 
-- [Live playground](https://request.npora.live/#playground)
+- [Live playground](https://request.npora.live/playground/)
 - [Website development and Cloudflare deployment](https://github.com/npora/online/tree/main/request)
 - [Configuration reference](https://github.com/npora/request/blob/main/docs/configuration.md)
 - [API reference](https://github.com/npora/request/blob/main/docs/api.md)
