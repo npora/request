@@ -1,3 +1,4 @@
+import { isTimerDelay } from './utils/maxTimerDelay'
 import { isRequestError, RequestError } from './errors/RequestError'
 import { createTimeoutSignal } from './utils/createTimeoutSignal'
 import { createAbortError } from './utils/createAbortError'
@@ -13,7 +14,7 @@ export interface JSONOptions extends Omit<RequestInit, 'body' | 'method'> {
 function prepare(options: JSONOptions) {
   const { timeout, maxResponseSize, json, method = 'GET', ...init } = options
   try {
-    if (timeout !== undefined && (!Number.isSafeInteger(timeout) || timeout < 0 || timeout > 2147483647)) {
+    if (timeout !== undefined && !isTimerDelay(timeout)) {
       throw new RangeError('Invalid timeout')
     }
     if (maxResponseSize !== undefined && (!Number.isSafeInteger(maxResponseSize) || maxResponseSize < 0)) {
@@ -26,7 +27,8 @@ function prepare(options: JSONOptions) {
       throw new TypeError('Expected a JSON body on a write method')
     }
     if (body && !headers.has('content-type')) headers.set('content-type', 'application/json')
-    return { ...init, method, headers, body }
+    const timer = createTimeoutSignal(init.signal ?? undefined, timeout)
+    return { init: { ...init, method, headers, body, signal: timer.signal }, clear: timer.clear }
   } catch (cause) {
     throw new RequestError('Invalid JSON request', { code: 'CONFIG_ERROR', cause })
   }
@@ -36,13 +38,13 @@ function prepare(options: JSONOptions) {
 export async function requestJSON<T = unknown>(
   url: string | URL, options: JSONOptions = {}
 ): Promise<T | undefined> {
-  const init = prepare(options)
-  const { signal, clear } = createTimeoutSignal(init.signal ?? undefined, options.timeout)
+  const { init, clear } = prepare(options)
+  const { signal } = init
   let streamError: unknown
   const config = { url, signal, maxResponseSize: options.maxResponseSize }
   try {
     if (signal?.aborted) throw createAbortError(signal.reason, config)
-    const response = await fetch(url, { ...init, signal })
+    const response = await fetch(url, init)
     if (!response.ok) {
       void response.body?.cancel().catch(() => {})
       throw new RequestError('HTTP request failed', { code: 'HTTP_ERROR', status: response.status })
@@ -54,13 +56,13 @@ export async function requestJSON<T = unknown>(
     try {
       return JSON.parse(text) as T
     } catch (cause) {
-      throw new RequestError('Invalid JSON response', { code: 'PARSER_ERROR', cause })
+      throw new RequestError('Invalid JSON response', { code: 'PARSER_ERROR', status: response.status, cause })
     }
   } catch (cause) {
     if (signal?.aborted) throw createAbortError(signal.reason, config, cause)
     if (isRequestError(streamError)) throw streamError
     if (isRequestError(cause)) throw cause
-    throw new RequestError('JSON request failed', { code: 'NETWORK_ERROR', cause })
+    throw new RequestError('JSON request failed', { code: 'NETWORK_ERROR', cause: streamError ?? cause })
   } finally {
     clear()
   }

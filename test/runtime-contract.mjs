@@ -1,3 +1,6 @@
+import { createOpenAPIClient } from '../dist/openapi.js'
+import { paginate } from '../dist/pagination.js'
+import { requestJSON } from '../dist/lite.js'
 import { createClient } from '../dist/core.js'
 import { MemoryCacheStore, TieredCacheStore } from '../dist/plugins/cache.js'
 import { toFormErrors } from '../dist/schema-errors.js'
@@ -9,6 +12,17 @@ function assert(value, message) {
 /** Executed inside workerd and real browser Service Workers, without Node shims. */
 export async function runRuntimeContract(baseURL, fetchImplementation = fetch) {
   const client = createClient({ baseURL, fetch: fetchImplementation })
+  const lite = await requestJSON(new URL('/api/user', baseURL), { maxResponseSize: 1024 })
+  assert(lite.id === 1, 'Lite JSON over native Fetch')
+  const typed = createOpenAPIClient({ client })
+  const user = await typed.get('/api/{resource}', { params: { path: { resource: 'user' } } })
+  assert(user.id === 1, 'Typed client with injected transport')
+  const pages = []
+  for await (const page of paginate(client, '/api/user', {
+    getNextPage: (_, index) => index === 0 ? 2 : null,
+    maxPages: 3
+  })) pages.push(page.id)
+  assert(pages.join() === '1,1', 'Async pagination')
   const data = await client.get('/api/user', {
     schema: {
       '~standard': {

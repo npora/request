@@ -26,6 +26,22 @@ describe('paginate', () => {
     expect(query).toEqual({ locale: 'en' })
   })
 
+  it('preserves explicit first tokens and per-loop status policies', async () => {
+    const fetch = vi.fn(async (_url: unknown) => Response.json({}, { status: 404 }))
+    const client = createClient({ fetch, validateStatus: () => false })
+    for (const options of [
+      { initialPage: null, request: { validateStatus: (status: number) => status === 404 } },
+      { initialPage: 0, request: { throwHttpErrors: false } }
+    ]) {
+      const pages = paginate(client, '/list', {
+        ...options, pageParam: 'cursor', getNextPage: () => null
+      })
+      expect((await pages.next()).value).toEqual({})
+      expect((await pages.next()).done).toBe(true)
+    }
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(['/list', '/list?cursor=0'])
+  })
+
   it('suppresses an inherited initial cursor and keeps empty tokens', async () => {
     const fetch = vi.fn(async (_url: unknown) => Response.json({}))
     const client = createClient({ fetch, query: { cursor: 'stale' } })
@@ -36,6 +52,16 @@ describe('paginate', () => {
     await pages.next()
     expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(['/list', '/list?cursor='])
     await expect(pages.next()).rejects.toMatchObject({ code: 'CONFIG_ERROR' })
+  })
+
+  it('does not send inherited bodies on GET or feed failed pages into callbacks', async () => {
+    const fetch = vi.fn(async () => Response.json({}, { status: 503 }))
+    const client = createClient({ fetch, json: { unrelated: true }, throwHttpErrors: false })
+    const getNextPage = vi.fn(() => 2)
+    const pages = paginate(client, '/list', { getNextPage })
+    await expect(pages.next()).rejects.toMatchObject({ code: 'HTTP_ERROR', status: 503 })
+    expect(getNextPage).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
   it('detects cycles, including zero, before sending duplicate requests', async () => {

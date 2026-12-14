@@ -24,7 +24,10 @@ body. The methods are `get`, `post`, `put`, `patch`, `delete`, `head` and
 
 Pass `{ client: existingClient }` instead of creation options to reuse the
 same interceptors, adapter and plugin instances. The underlying instance
-is available as `api.client`. For example, a Vue and React application can
+is available as `api.client`. The wrapper replaces inherited request bodies
+and status policies with the operation body and normal HTTP success rules.
+An operation parameter overrides the same name at the same path location.
+For example, a Vue and React application can
 share generated types while creating separate [session clients](./workflows.md).
 
 ## Options and serialization
@@ -65,3 +68,8 @@ cancellation and parsing failures still reject. Bodyless responses return
 undefined data. The generated types describe the API contract and cannot
 guarantee the actual server response. Use runtime validation for untrusted
 payloads and handle unexpected statuses.
+
+Operation parameters override path-level parameters of the same name and
+location. An omitted body clears inherited request bodies. The JSON client
+uses the standard HTTP success policy even when the underlying client has
+custom status defaults.

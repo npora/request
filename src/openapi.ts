@@ -45,9 +45,18 @@ type Args<Op> = {} extends Options<Op> ? [options?: Options<Op>] : [options: Opt
 type Defined<T> = [T] extends [never] ? {} : {
   [K in keyof T as [NonNullable<T[K]>] extends [never] ? never : K]: T[K]
 }
+// An operation can override a path parameter by name and location.
+// Retain other names from the same location, including required ones.
+type Remaining<Base, Local, K extends keyof Base> = K extends keyof Local
+  ? Omit<NonNullable<Base[K]>, keyof NonNullable<Local[K]>>
+  : Base[K]
+type MergeParams<Base, Local> = Local & {
+  [K in keyof Base as keyof NonNullable<Remaining<Base, Local, K>> extends never
+    ? never : K]: Remaining<Base, Local, K>
+}
 type Operation<Paths, P extends keyof Paths, M extends Method> =
   Omit<Field<Paths[P], M>, 'parameters'> & {
-    parameters: Defined<Params<Paths[P]>> & Defined<Params<Field<Paths[P], M>>>
+    parameters: MergeParams<Defined<Params<Paths[P]>>, Defined<Params<Field<Paths[P], M>>>>
   }
 
 type DataMethods<Paths> = {
@@ -111,7 +120,8 @@ function configure(path: string, method: HttpMethod, options: RuntimeOptions = {
   if (params?.cookie !== undefined) invalid('Use Fetch credentials for cookies')
   const config: RequestConfig = {
     ...rest, method, url: interpolate(path, params?.path),
-    responseType: 'json', throwHttpErrors: true
+    // An omitted operation body must clear any inherited body format.
+    json: body, responseType: 'json', throwHttpErrors: true
   }
   if (params?.header) {
     const headers = new Headers(rest.headers)
@@ -130,7 +140,6 @@ function configure(path: string, method: HttpMethod, options: RuntimeOptions = {
     }
     config.query = params.query
   }
-  if (body !== undefined) config.json = body
   return config
 }
 

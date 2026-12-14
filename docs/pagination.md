@@ -64,3 +64,12 @@ including a cycle such as 1 → 2 → 1, rejects with `CONFIG_ERROR` before
 the duplicate request. The iterator keeps token keys up to the page limit.
 Use plain endpoint URLs and pass filters in `request.query` to avoid
 duplicating pagination keys. A timeout applies to each request separately.
+
+Pagination clears inherited request bodies and rejects HTTP failures by
+default, even if the shared client accepts them. Set `request.validateStatus`
+or `request.throwHttpErrors` on the loop to accept another status policy.
+
+Each GET clears any inherited request body and rejects HTTP failures by
+default, even when the shared client accepts them. Override the status
+policy explicitly with `request.validateStatus` or `request.throwHttpErrors`
+only if the callback can handle those responses.

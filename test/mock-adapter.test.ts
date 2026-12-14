@@ -314,6 +314,27 @@ describe('MockAdapter', () => {
     expect(adapter.history).toHaveLength(2)
   })
 
+  it.each([NaN, -5, -Infinity])('treats %s as an immediate mock', async delay => {
+    vi.useFakeTimers()
+    const adapter = new MockAdapter({ delay })
+    adapter.onGet('/instant').reply(200, true)
+    expect(await createClient({ adapter }).get('/instant')).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('clamps excessive delays to the largest timer before scheduling', async () => {
+    vi.useFakeTimers()
+    const adapter = new MockAdapter({ delay: Infinity })
+    adapter.onGet('/slow').reply(200, true)
+    const done = vi.fn()
+    const task = adapter.request({ url: '/slow', method: 'GET' }).then(done)
+    await vi.advanceTimersByTimeAsync(2_147_483_646)
+    expect(done).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await task
+    expect(done).toHaveBeenCalledOnce()
+  })
+
   it('should support delayed responses and request timeouts', async () => {
     vi.useFakeTimers()
 

@@ -532,7 +532,7 @@ function createMockResponse<T>(
   const headers = new Headers(reply.headers)
   const rawBody = createRawBody(reply.data, headers, reply.status)
   const statusText =
-    reply.statusText ?? defaultStatusText(reply.status)
+    reply.statusText ?? STATUS_TEXT[reply.status] ?? ''
   const raw = new Response(rawBody, {
     status: reply.status,
     statusText,
@@ -566,10 +566,6 @@ function validateMockResponse<T>(
   return response
 }
 
-function defaultStatusText(status: number): string {
-  return STATUS_TEXT[status] ?? ''
-}
-
 const STATUS_TEXT: Readonly<Record<number, string>> = {
   200: 'OK',
   201: 'Created',
@@ -595,8 +591,7 @@ function createRawBody(
   status: number
 ): BodyInit | null {
   if (
-    data === undefined ||
-    data === null ||
+    data == null ||
     isBodylessResponse(undefined, status)
   ) {
     return null
@@ -625,11 +620,8 @@ function isBodyInit(value: unknown): value is BodyInit {
 }
 
 function normalizeDelay(delay?: number): number {
-  if (!Number.isFinite(delay)) {
-    return delay && delay > 0 ? MAX_TIMER_DELAY : 0
-  }
-
-  return Math.min(Math.max(0, delay ?? 0), MAX_TIMER_DELAY)
+  // NaN, negative values and missing delays all execute immediately.
+  return delay && delay > 0 ? Math.min(delay, MAX_TIMER_DELAY) : 0
 }
 
 function waitForDelay(

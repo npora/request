@@ -48,6 +48,18 @@ describe('OpenAPI client', () => {
     await expect(api.delete('/users')).resolves.toBeUndefined()
   })
 
+  it('clears inherited bodies and applies the JSON operation status policy', async () => {
+    const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+      Response.json({ message: 'missing' }, { status: 404 }))
+    const client = createClient({ fetch, form: { stale: true }, validateStatus: () => true })
+    const api = createOpenAPIClient<Paths>({ client })
+    await expect(api.get('/users/{id}', { params })).rejects.toMatchObject({ code: 'HTTP_ERROR' })
+    await expect(api.response.get('/users/{id}', { params, maxErrorResponseSize: 1 }))
+      .resolves.toMatchObject({ status: 404, data: undefined })
+    await api.response.delete('/users')
+    expect(fetch.mock.calls[2]![1]?.body).toBeUndefined()
+  })
+
   it('retains plugin retries and lets callers inspect the final HTTP error', async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json({}, { status: 503 }))

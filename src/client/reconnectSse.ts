@@ -9,7 +9,7 @@ import type {
 } from '../types'
 import { waitForRetry } from '../core/lifecycleTiming'
 import { throwIfAborted } from '../utils/createAbortError'
-import { MAX_TIMER_DELAY } from '../utils/maxTimerDelay'
+import { isTimerDelay, MAX_TIMER_DELAY } from '../utils/maxTimerDelay'
 import { withSseControl } from '../utils/sseControl'
 import { singleIterator, withEarlyIteratorCleanup } from '../utils/withEarlyIteratorCleanup'
 
@@ -85,7 +85,7 @@ export function validateSseReconnect(
   for (const value of [options.delay, options.maxDelay]) {
     if (
       value !== undefined &&
-      (!Number.isSafeInteger(value) || value < 0 || value > MAX_TIMER_DELAY)
+      !isTimerDelay(value)
     ) {
       throw invalidReconnect(config)
     }

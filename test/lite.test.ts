@@ -41,3 +41,47 @@ it('distinguishes external cancellation from timeout', async () => {
   expect(send).not.toHaveBeenCalled()
   await expect(requestJSON('/', { timeout: 10 })).rejects.toMatchObject({ code: 'TIMEOUT_ERROR' })
 })
+
+it('preserves parser status and invalid option causes', async () => {
+  const send = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{', { status: 201 }))
+  vi.stubGlobal('fetch', send)
+  await expect(requestJSON('/')).rejects.toMatchObject({
+    code: 'PARSER_ERROR', status: 201, cause: expect.any(SyntaxError)
+  })
+  const broken = new AbortController().signal
+  const failure = new Error('listener setup failed')
+  vi.spyOn(broken, 'addEventListener').mockImplementation(() => { throw failure })
+  await expect(requestJSON('/', { timeout: 20, signal: broken })).rejects.toMatchObject({
+    code: 'CONFIG_ERROR', cause: failure
+  })
+  for (const options of [{ timeout: -1 }, { timeout: 2147483648 }, { maxResponseSize: 0.5 },
+    { method: 'POST' as const, json: 1n }]) {
+    await expect(requestJSON('/', options)).rejects.toMatchObject({ code: 'CONFIG_ERROR' })
+  }
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('retains explicit headers and status when cancelling an error body rejects', async () => {
+  const send = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(''))
+    .mockResolvedValueOnce(new Response(new ReadableStream({
+      cancel() { return Promise.reject(new Error('cleanup')) }
+    }), { status: 503 }))
+  vi.stubGlobal('fetch', send)
+  const headers = { accept: 'application/problem+json', 'content-type': 'application/custom+json' }
+  await expect(requestJSON('/', { method: 'PATCH', json: null, headers })).resolves.toBeUndefined()
+  expect(send.mock.calls[0]![1]!.body).toBe('null')
+  expect(Object.fromEntries(new Headers(send.mock.calls[0]![1]!.headers))).toEqual(headers)
+  await expect(requestJSON('/')).rejects.toMatchObject({ code: 'HTTP_ERROR', status: 503 })
+})
+
+it('propagates in-flight aborts and removes the timeout listener', async () => {
+  const controller = new AbortController()
+  const remove = vi.spyOn(controller.signal, 'removeEventListener')
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>((_, init) => new Promise((_, reject) => {
+    init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason))
+  })))
+  const task = requestJSON('/', { signal: controller.signal, timeout: 500 })
+  controller.abort()
+  await expect(task).rejects.toMatchObject({ code: 'ABORT_ERROR' })
+  expect(remove).toHaveBeenCalledWith('abort', expect.any(Function))
+})

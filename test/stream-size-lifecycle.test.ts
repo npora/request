@@ -1,9 +1,48 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createClient } from '../src'
+import { finalizeStreamingResponse } from '../src/utils/parseResponse'
 
 afterEach(() => { vi.useRealTimers() })
 
 describe('bounded Fetch stream lifecycle', () => {
+  it('releases the reader when listener setup fails and source cancellation never settles', () => {
+    const error = new Error('listener registration failed')
+    const signal = new AbortController().signal
+    const remove = vi.spyOn(signal, 'removeEventListener')
+    vi.spyOn(signal, 'addEventListener').mockImplementation(() => { throw error })
+    const cancel = vi.fn(() => new Promise<void>(() => {}))
+    const source = new ReadableStream<Uint8Array>({ cancel }, { highWaterMark: 0 })
+    const finalize = vi.fn()
+
+    expect(() => finalizeStreamingResponse(
+      new Response(source), signal, { url: '/stream' }, finalize
+    )).toThrow(error)
+    expect(cancel).toHaveBeenCalledWith(error)
+    expect(source.locked).toBe(false)
+    expect(remove).toHaveBeenCalledTimes(1)
+    expect(finalize).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the size error when source cancellation aborts the request synchronously', async () => {
+    const controller = new AbortController()
+    const source = new ReadableStream<Uint8Array>({
+      pull(stream) { stream.enqueue(new Uint8Array(2)) },
+      cancel() { controller.abort() }
+    })
+    const finalize = vi.fn()
+    const response = finalizeStreamingResponse(
+      new Response(source), controller.signal, { url: '/stream' }, finalize, 1
+    )
+    const reader = response.body!.getReader()
+    try {
+      await expect(reader.read()).rejects.toMatchObject({ code: 'RESPONSE_TOO_LARGE' })
+    } finally {
+      reader.releaseLock()
+    }
+    expect(source.locked).toBe(false)
+    expect(finalize).toHaveBeenCalledTimes(1)
+  })
+
   it.each((['stream', 'sse', 'ndjson'] as const).flatMap(responseType =>
     (['abort', 'timeout', 'totalTimeout'] as const).flatMap(kind =>
       [false, true].map(lateReject => ({ responseType, kind, lateReject }))
