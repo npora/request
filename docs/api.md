@@ -77,6 +77,9 @@ and TypeScript declarations.
 | --- | --- |
 | `.` | Core client, types, errors, and established plugin exports |
 | `./core` | Core client, types, errors, and Fetch adapter |
+| `./lite` | [requestJSON](../README.md#choosing-an-entry-point) for one-off JSON Fetch calls |
+| `./openapi` | [Typed OpenAPI client](openapi.md) for generated paths |
+| `./pagination` | [Async pagination](pagination.md) with cancellation and cycle detection |
 | `./schema-errors` | Optional Standard Schema issue-to-form mapping |
 | `./plugins` | Established plugin exports |
 | `./plugins/auth` | auth plugin |

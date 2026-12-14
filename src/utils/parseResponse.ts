@@ -4,11 +4,8 @@ import {
   parseNdjson,
   parseServerSentEvents
 } from './parseStreamingResponse'
-import { isArrayBuffer } from './isBinaryBody'
 import { getSseControl } from './sseControl'
 import { decodedContentLength } from './decodedContentLength'
-
-const TEXT_DECODER = new TextDecoder()
 
 export { isBodylessResponse } from './isBodylessResponse'
 
@@ -17,7 +14,8 @@ export { isBodylessResponse } from './isBodylessResponse'
  */
 export function limitResponseSize(
   response: Response,
-  config: RequestConfig
+  config: RequestConfig,
+  onError?: (error: unknown) => void
 ): Response {
   const maxSize = config.maxResponseSize
 
@@ -31,18 +29,9 @@ export function limitResponseSize(
 
   rejectOversizedContentLength(response, maxSize, config)
 
-  const limited = new Response(
-    createResponseStream(response, config, maxSize),
-    {
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers
-    }
-  )
-
-  copyResponseMetadata(response, limited)
-
-  return limited
+  return wrapResponse(response, createResponseStream(
+    response, config, maxSize, undefined, undefined, undefined, onError
+  ))
 }
 
 /**
@@ -71,6 +60,10 @@ export function finalizeStreamingResponse(
     finalize,
     idleTimeout
   )
+  return wrapResponse(response, stream)
+}
+
+function wrapResponse(response: Response, stream: ReadableStream<Uint8Array>): Response {
   const wrapped = new Response(stream, {
     status: response.status,
     statusText: response.statusText,
@@ -96,6 +89,8 @@ export async function parseResponse<T = unknown>(
   const responseType =
     resolvedResponseType ?? resolveResponseType(response, config)
   const maxSize = responseSizeLimit
+  const original = response
+  let streamError: unknown
 
   try {
     if (isStreamingResponseType(responseType)) {
@@ -108,39 +103,33 @@ export async function parseResponse<T = unknown>(
       return parseStreamingResponse<T>(response, responseType, config, readSignal)
     }
 
-    if (
-      readSignal ||
-      (maxSize !== undefined && Number.isFinite(maxSize))
-    ) {
-      const limit = Number.isFinite(maxSize)
-        ? maxSize as number
-        : Number.POSITIVE_INFINITY
-
+    if (readSignal || Number.isFinite(maxSize)) {
+      const limit = maxSize ?? Number.POSITIVE_INFINITY
       rejectOversizedContentLength(response, limit, config)
 
-      const bytes = await readLimitedBody(
-        response,
-        limit,
-        config,
-        readSignal
-      )
+      // Use the same byte accounting, cancellation and reader ownership as
+      // streaming responses. Keep the original response for custom parsers.
+      response = new Response(response.body
+        ? createResponseStream(response, config, limit, readSignal, undefined, undefined,
+            error => { streamError = error })
+        : null)
 
-      return await parseBufferedResponse<T>(
-        bytes,
-        responseType,
-        response,
-        config
-      )
+      // Consume the bounded stream before decoding multipart data: a native
+      // parser may reject the MIME type without reading or releasing the body.
+      if (responseType === 'formData') {
+        response = new Response(await response.arrayBuffer(), { headers: original.headers })
+      } else if (responseType === 'blob') {
+        return new Blob([await response.arrayBuffer()], {
+          type: original.headers.get('content-type') ?? ''
+        }) as T
+      }
     }
 
     switch (responseType) {
       case 'json':
         return config.parseJson
-          ? await parseJsonText<T>(await response.text(), config, response)
+          ? await parseJsonText<T>(await response.text(), config, original)
           : (await response.json()) as T
-
-      case 'text':
-        return (await response.text()) as T
 
       case 'blob':
         return (await response.blob()) as T
@@ -157,14 +146,17 @@ export async function parseResponse<T = unknown>(
       default:
         return (await response.text()) as T
     }
-  } catch (error) {
+  } catch (cause) {
+    // Chromium and Firefox may replace the stream failure with a generic
+    // TypeError/AbortError when a native Response body method consumes it.
+    const error = streamError ?? cause
     if (isRequestError(error)) {
       throw error
     }
 
     throw new RequestError('Failed to parse response', {
       code: 'PARSER_ERROR',
-      status: response.status,
+      status: original.status,
       config,
       cause: error
     })
@@ -187,123 +179,6 @@ function rejectOversizedContentLength(
   })
 
   throw error
-}
-
-async function readLimitedBody(
-  response: Response,
-  maxSize: number,
-  config: RequestConfig,
-  signal?: AbortSignal
-): Promise<Uint8Array> {
-  if (!response.body) {
-    return new Uint8Array()
-  }
-
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  let abortReason: unknown
-  const onAbort = signal
-    ? () => {
-        abortReason = signal.reason ?? new DOMException(
-          'The operation was aborted',
-          'AbortError'
-        )
-        void reader.cancel(abortReason).catch(() => {
-          // Preserve the abort reason.
-        })
-      }
-    : undefined
-
-  try {
-    signal?.addEventListener('abort', onAbort!, { once: true })
-
-    if (signal?.aborted) {
-      onAbort!()
-    }
-
-    while (true) {
-      const result = await reader.read()
-
-      if (abortReason !== undefined) {
-        throw abortReason
-      }
-
-      if (result.done) {
-        break
-      }
-
-      size += result.value.byteLength
-
-      if (size > maxSize) {
-        const error = createSizeError(response, maxSize, config)
-
-        void reader.cancel(error).catch(() => {
-          // Preserve the size-limit error.
-        })
-        throw error
-      }
-
-      chunks.push(result.value)
-    }
-  } finally {
-    if (onAbort) {
-      try {
-        signal?.removeEventListener('abort', onAbort)
-      } catch {
-        // Reader cleanup must continue.
-      }
-    }
-    reader.releaseLock()
-  }
-
-  const bytes = new Uint8Array(size)
-  let offset = 0
-
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-
-  return bytes
-}
-
-async function parseBufferedResponse<T>(
-  bytes: Uint8Array,
-  responseType: Exclude<ResponseType, 'stream' | 'sse' | 'ndjson'>,
-  response: Response,
-  config: RequestConfig
-): Promise<T> {
-  switch (responseType) {
-    case 'json':
-      return await parseJsonText<T>(
-        TEXT_DECODER.decode(bytes),
-        config,
-        response
-      )
-
-    case 'blob':
-      return new Blob([toArrayBuffer(bytes)], {
-        type: response.headers.get('content-type') ?? ''
-      }) as T
-
-    case 'arrayBuffer':
-      return bytes.buffer.slice(
-        bytes.byteOffset,
-        bytes.byteOffset + bytes.byteLength
-      ) as T
-
-    case 'bytes':
-      return bytes as T
-
-    case 'formData':
-      return await new Response(toArrayBuffer(bytes), {
-        headers: response.headers
-      }).formData() as T
-
-    default:
-      return TEXT_DECODER.decode(bytes) as T
-  }
 }
 
 export function parseJsonText<T>(
@@ -366,17 +241,6 @@ export function resolveResponseType(
   return config.responseType ?? detectResponseType(response)
 }
 
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  if (isArrayBuffer(bytes.buffer)) {
-    return bytes.buffer.slice(
-      bytes.byteOffset,
-      bytes.byteOffset + bytes.byteLength
-    )
-  }
-
-  return Uint8Array.from(bytes).buffer
-}
-
 /** Share reader ownership, size accounting, and cancellation cleanup. */
 function createResponseStream(
   response: Response,
@@ -384,7 +248,8 @@ function createResponseStream(
   maxSize: number,
   signal?: AbortSignal | null,
   finalize?: () => void,
-  idleTimeout?: number
+  idleTimeout?: number,
+  onError?: (error: unknown) => void
 ): ReadableStream<Uint8Array> {
   const reader = response.body!.getReader()
   let size = 0
@@ -463,7 +328,9 @@ function createResponseStream(
         }
 
         settle()
-        controller.error(streamingReadError(error, signal, config))
+        const failure = streamingReadError(error, signal, config)
+        onError?.(failure)
+        controller.error(failure)
       }
     },
 
@@ -478,6 +345,7 @@ function createResponseStream(
 
   function fail(error: unknown): void {
     if (settled) return
+    onError?.(error)
     pendingAbortError = error
     void reader.cancel(error).catch(() => {})
     settle()

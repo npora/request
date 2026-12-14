@@ -1,7 +1,7 @@
 import type {
   InterceptorManager
 } from '../interceptors/InterceptorManager'
-import type { PluginHooks } from '../interceptors/PluginHooks'
+import { type PluginHooks, runHooks } from '../interceptors/PluginHooks'
 import type { Adapter, NporaResponse, RequestConfig } from '../types'
 import {
   RequestError
@@ -174,8 +174,8 @@ export class Pipeline {
           headersRequired
         )
 
-        if (this.hooks.hasRequestHooks) {
-          const hooks = this.hooks.runRequest(context)
+        if (this.hooks.requestHooks.active) {
+          const hooks = runHooks(this.hooks.requestHooks.values(), context)
 
           if (isPromiseLike(hooks)) {
             await hooks
@@ -213,8 +213,8 @@ export class Pipeline {
 
           throwIfAborted(context.config)
 
-          if (this.hooks.hasTransportHooks) {
-            const hooks = this.hooks.runTransport(context)
+          if (this.hooks.transportHooks.active) {
+            const hooks = runHooks(this.hooks.transportHooks.values(), context, true)
 
             if (isPromiseLike(hooks)) {
               await hooks
@@ -256,27 +256,21 @@ export class Pipeline {
             return this.fail(context, context.error, false)
           }
 
-          if (!this.hooks.hasRetryHooks) {
-            if (context.fallbackResponse) {
-              return this.recoverFromError(context)
-            }
-
-            return this.fail(context, context.error, false)
-          }
-
           let decision
 
           try {
-            const resolved = this.hooks.resolveRetry(context, attempt)
+            if (this.hooks.retryHooks.active) {
+              const resolved = this.hooks.resolveRetry(context, attempt)
 
-            decision = isPromiseLike(resolved)
-              ? await resolved
-              : resolved
+              decision = isPromiseLike(resolved)
+                ? await resolved
+                : resolved
+            }
           } catch (retryError) {
             return this.fail(context, retryError)
           }
 
-          if (!decision.retry) {
+          if (!decision?.retry) {
             if (context.fallbackResponse) {
               return this.recoverFromError(context)
             }
@@ -307,7 +301,7 @@ export class Pipeline {
     } finally {
       context.endTime = Date.now()
 
-      if (this.hooks.hasSettledHooks) {
+      if (this.hooks.settledHooks.active) {
         try {
           const hooks = this.hooks.runSettled(context)
 
@@ -324,8 +318,8 @@ export class Pipeline {
   private processResponse<T>(
     context: RequestContext<T>
   ): NporaResponse<T> | Promise<NporaResponse<T>> {
-    if (this.hooks.hasResponseHooks) {
-      const hooks = this.hooks.runResponse(context)
+    if (this.hooks.responseHooks.active) {
+      const hooks = runHooks(this.hooks.responseHooks.values(), context)
 
       if (isPromiseLike(hooks)) {
         return Promise.resolve(hooks).then(() => {
@@ -426,9 +420,9 @@ export class Pipeline {
   ): boolean | Promise<boolean> {
     context.error = error
 
-    if (this.hooks.hasErrorHooks) {
+    if (this.hooks.errorHooks.active) {
       try {
-        const hooks = this.hooks.runError(context)
+        const hooks = runHooks(this.hooks.errorHooks.values(), context)
 
         if (isPromiseLike(hooks)) {
           return Promise.resolve(hooks).then(

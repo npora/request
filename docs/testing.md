@@ -359,3 +359,20 @@ HTTP failures, executable replay, redaction, prototype-safe data, unsupported
 values, bounded retention, concurrent completion order and clearing in-flight
 captures. The installed ESM/CommonJS capability contract also verifies the
 public testing entrypoint, redaction and generated replay script.
+
+## v2 size accounting and comparisons
+
+Run `pnpm benchmark:matrix` after a build for the [ten-client comparison](../benchmark/matrix/README.md).
+The optional Lite, OpenAPI and pagination entries ship ESM, CommonJS and
+declarations. They also split shared code into more files. Summing independently
+gzipped files counts extra headers and loses the shared compression dictionary.
+The v2 candidate measured 148,758 bytes packed and 521,626 unpacked against
+the former 141,550 and 517,100 ceilings. Package limits are now 149,500 and
+524,000. Independent gzip sums measured 52,763 (root), 53,969 (CJS),
+18,197 (core) and 14,497 (cache). Their raw JS budgets were tightened and
+their gzip ceilings and declaration budgets were adjusted for this layout.
+
+In the single browser bundle test, core fell from 14,842 to 14,419 bytes
+and core with retry from 16,222 to 15,789. The new limits are 14,550 and
+15,950 respectively. Lite measured 2,001 bytes with a 2,300 byte ceiling.
+These are local esbuild measurements, not published tarball download costs.

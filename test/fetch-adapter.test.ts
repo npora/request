@@ -11,6 +11,31 @@ afterEach(() => {
 })
 
 describe('FetchAdapter', () => {
+  it('retains the original HTTP status for bounded JSON parser failures', async () => {
+    const api = createClient({ fetch: async () => new Response('{', {
+      status: 201,
+      headers: { 'content-type': 'application/json' }
+    }) })
+    await expect(api.get('/created', { maxResponseSize: 8 })).rejects.toMatchObject({
+      code: 'PARSER_ERROR', status: 201
+    })
+  })
+
+  it('preserves the size error when a native body reader masks stream errors', async () => {
+    const api = createClient({ fetch: async () => new Response('too long', { status: 202 }) })
+    const read = Response.prototype.text
+    const spy = vi.spyOn(Response.prototype, 'text').mockImplementation(async function (this: Response) {
+      return read.call(this).catch(() => { throw new TypeError('Failed to fetch') })
+    })
+    try {
+      await expect(api.get('/masked', { maxResponseSize: 1 })).rejects.toMatchObject({
+        code: 'RESPONSE_TOO_LARGE', status: 202
+      })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('should use a configured Fetch implementation', async () => {
     const globalFetch = vi.fn()
     const customFetch = vi.fn().mockResolvedValue(
