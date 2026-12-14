@@ -30,7 +30,7 @@ export function limitResponseSize(
   rejectOversizedContentLength(response, maxSize, config)
 
   return wrapResponse(response, createResponseStream(
-    response, config, maxSize, undefined, undefined, undefined, onError
+    response, config, maxSize, { onError }
   ))
 }
 
@@ -56,9 +56,7 @@ export function finalizeStreamingResponse(
     response,
     config,
     maxSize,
-    signal,
-    finalize,
-    idleTimeout
+    { signal, finalize, idleTimeout }
   )
   return wrapResponse(response, stream)
 }
@@ -83,12 +81,11 @@ export async function parseResponse<T = unknown>(
   response: Response,
   config: RequestConfig,
   resolvedResponseType?: ResponseType,
-  responseSizeLimit = config.maxResponseSize,
+  maxSize = config.maxResponseSize,
   readSignal?: AbortSignal
 ): Promise<T> {
   const responseType =
     resolvedResponseType ?? resolveResponseType(response, config)
-  const maxSize = responseSizeLimit
   const original = response
   let streamError: unknown
 
@@ -110,8 +107,10 @@ export async function parseResponse<T = unknown>(
       // Use the same byte accounting, cancellation and reader ownership as
       // streaming responses. Keep the original response for custom parsers.
       response = new Response(response.body
-        ? createResponseStream(response, config, limit, readSignal, undefined, undefined,
-            error => { streamError = error })
+        ? createResponseStream(response, config, limit, {
+            signal: readSignal,
+            onError(error) { streamError = error }
+          })
         : null)
 
       // Consume the bounded stream before decoding multipart data: a native
@@ -241,20 +240,23 @@ export function resolveResponseType(
   return config.responseType ?? detectResponseType(response)
 }
 
+interface StreamOptions {
+  signal?: AbortSignal | null
+  finalize?: () => void
+  idleTimeout?: number
+  onError?: (error: unknown) => void
+}
+
 /** Share reader ownership, size accounting, and cancellation cleanup. */
 function createResponseStream(
   response: Response,
   config: RequestConfig,
   maxSize: number,
-  signal?: AbortSignal | null,
-  finalize?: () => void,
-  idleTimeout?: number,
-  onError?: (error: unknown) => void
+  { signal, finalize, idleTimeout, onError }: StreamOptions = {}
 ): ReadableStream<Uint8Array> {
   const reader = response.body!.getReader()
   let size = 0
   let settled = false
-  let pendingAbortError: unknown
   let onAbort: (() => void) | undefined
   let streamController: ReadableStreamDefaultController<Uint8Array>
   let idleTimer: ReturnType<typeof setTimeout> | undefined
@@ -263,7 +265,9 @@ function createResponseStream(
     idleTimer = undefined
   }
 
-  const settle = () => {
+  // Mark terminal before calling into a source that can abort synchronously.
+  // Release our lock even if that source's cancellation stays pending.
+  const settle = (cancel?: () => Promise<void>) => {
     if (settled) {
       return
     }
@@ -278,8 +282,12 @@ function createResponseStream(
       }
       onAbort = undefined
     }
-    reader.releaseLock()
-    finalize?.()
+    try {
+      return cancel?.()
+    } finally {
+      reader.releaseLock()
+      finalize?.()
+    }
   }
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -296,14 +304,6 @@ function createResponseStream(
         }
         const result = await reader.read()
         clearIdle()
-
-        if (pendingAbortError) {
-          const error = pendingAbortError
-
-          settle()
-          controller.error(error)
-          return
-        }
 
         if (settled) {
           return
@@ -335,26 +335,20 @@ function createResponseStream(
     },
 
     cancel(reason) {
-      try {
-        return reader.cancel(reason)
-      } finally {
-        settle()
-      }
+      return settle(() => reader.cancel(reason))
     }
   })
 
   function fail(error: unknown): void {
     if (settled) return
+    void settle(() => reader.cancel(error))?.catch(() => {})
     onError?.(error)
-    pendingAbortError = error
-    void reader.cancel(error).catch(() => {})
-    settle()
     streamController.error(error)
   }
 
   if (signal) {
     onAbort = () => {
-      if (settled || pendingAbortError !== undefined) {
+      if (settled) {
         return
       }
 
@@ -374,9 +368,7 @@ function createResponseStream(
         onAbort?.()
       }
     } catch (error) {
-      void reader.cancel(error).catch(() => {
-        // Preserve the listener registration error.
-      }).finally(settle)
+      fail(error)
       throw error
     }
   }

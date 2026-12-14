@@ -71,3 +71,19 @@ const inherited = createOpenAPIClient<{
 inherited.get('/pages/{page}')
 const result: Promise<{ ok: boolean }> = inherited.get('/pages/{page}', { params: { path: { page: 1 } } })
 void result
+
+// Operation-level declarations replace matching path-level parameters only.
+const scoped = createOpenAPIClient<{
+  '/scoped': {
+    parameters: { query: { locale: string, limit: string } }
+    get: {
+      parameters: { query: { limit: number } }
+      responses: { 200: Json<number[]> }
+    }
+  }
+}>()
+scoped.get('/scoped', { params: { query: { locale: 'en', limit: 5 } } })
+// @ts-expect-error the parent locale parameter still applies
+scoped.get('/scoped', { params: { query: { limit: 5 } } })
+// @ts-expect-error the operation overrides the inherited limit type
+scoped.get('/scoped', { params: { query: { locale: 'en', limit: '5' } } })

@@ -10,7 +10,7 @@ const bundle = await build({
 const runtime = new Miniflare({
   workers: [
     { name: 'contract', modules: true, script: bundle.outputFiles[0].text,
-      compatibilityDate: '2026-07-30', serviceBindings: { UPSTREAM: 'upstream' } },
+      compatibilityDate: '2026-07-30', outboundService: 'upstream', serviceBindings: { UPSTREAM: 'upstream' } },
     { name: 'upstream', modules: true,
       scriptPath: fileURLToPath(new URL('./upstream.mjs', import.meta.url)),
       compatibilityDate: '2026-07-30' }

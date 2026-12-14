@@ -73,7 +73,10 @@ export async function* paginate<Page, Token extends Cursor = number, Result = Pa
     }
 
     const page = await client.get<Page>(url, {
-      ...request, query, responseType: 'json', ...(signal && { signal })
+      // Keep inherited transport settings, but never replay a default body
+      // or treat an error as a page unless the caller opts in for this loop.
+      ...(request?.validateStatus ? {} : { throwHttpErrors: true }),
+      ...request, body: undefined, query, responseType: 'json', ...(signal && { signal })
     })
     throwIfAborted(config)
     yield getItems ? getItems(page, index) : page as unknown as Result
