@@ -1,4 +1,8 @@
-import { isRequestError, RequestError } from '../errors'
+import { isRequestError } from '../errors'
+import {
+  aborted, checkPriority, clearRecordTimer, enqueue, limited, normalizeDuration, normalizeInteger,
+  normalizeKey, removed, removeOwner, shiftQueue, type AdmissionQueue
+} from './admissionQueue'
 import type { RequestConfig } from '../types'
 import type { RequestContext } from '../core/RequestContext'
 import { MAX_TIMER_DELAY } from '../utils/maxTimerDelay'
@@ -45,25 +49,11 @@ export interface RateLimitPlugin extends Plugin {
   getState(key: string): Readonly<RateLimitState>
 }
 
-interface RateLimitRecord {
+interface RateLimitRecord extends AdmissionQueue {
   key: string
   timestamps: number[]
   timestampHead: number
-  head?: QueueEntry
-  tail?: QueueEntry
-  size: number
-  timer?: ReturnType<typeof setTimeout>
   cooldownUntil?: number
-}
-
-interface QueueEntry {
-  owner: object
-  config: RequestConfig
-  prev?: QueueEntry
-  next?: QueueEntry
-  linked: boolean
-  resolve(): void
-  reject(error: unknown): void
 }
 
 interface NormalizedOptions {
@@ -119,6 +109,9 @@ export function rateLimitPlugin(
           return
         }
 
+        if (!active) throw removed('Rate limit', requestContext.config)
+        const priority = requestOptions?.priority
+        if (priority !== undefined) checkPriority(priority, requestContext.config)
         const key = normalizeKey(
           requestOptions?.key ?? normalized.createKey(requestContext.config)
         )
@@ -144,17 +137,11 @@ export function rateLimitPlugin(
         }
 
         if (requestContext.config.signal?.aborted) {
-          throw createAbortError(
-            requestContext.config.signal.reason,
-            requestContext.config
-          )
+          throw aborted('Rate limit', requestContext.config)
         }
 
         if (record.size >= normalized.maxQueue) {
-          throw createLimitError(
-            'Rate limit queue is full',
-            requestContext.config
-          )
+          throw limited('Rate limit', requestContext.config)
         }
 
         const timeout = normalizeDuration(
@@ -164,7 +151,7 @@ export function rateLimitPlugin(
 
         const startedAt = Date.now()
 
-        return enqueue(record, requestContext.config, timeout, owner, () => {
+        return enqueue(record, requestContext.config, 'Rate limit', owner, timeout, priority, undefined, () => {
           schedule(record, records, normalized, active)
         }).then(() => {
           requestContext.rateLimitWaitTime += Math.max(
@@ -173,7 +160,7 @@ export function rateLimitPlugin(
           )
 
           if (!active) {
-            throw createRemovedError(requestContext.config)
+            throw removed('Rate limit', requestContext.config)
           }
         })
       })
@@ -244,16 +231,7 @@ export function rateLimitPlugin(
         installations -= 1
 
         for (const record of records.values()) {
-          let entry = record.head
-          while (entry) {
-            const next = entry.next
-            if (entry.owner === owner) {
-              removeQueuedEntry(record, entry)
-              entry.reject(createRemovedError(entry.config))
-            }
-            entry = next
-          }
-          if (record.size === 0) clearRecordTimer(record)
+          removeOwner(record, owner, 'Rate limit')
         }
 
         if (installations === 0) records.clear()
@@ -270,110 +248,6 @@ function isRateLimitError(requestContext: {
     isRequestError(requestContext.error) &&
     requestContext.error.status === 429
   )
-}
-
-function enqueue(
-  record: RateLimitRecord,
-  config: RequestConfig,
-  timeout: number,
-  owner: object,
-  onQueued: () => void
-): Promise<void> {
-  const signal = config.signal
-
-  if (signal?.aborted) {
-    return Promise.reject(createAbortError(signal.reason, config))
-  }
-
-  if (timeout <= 0) {
-    return Promise.reject(
-      createLimitError('Rate limit queue wait timed out', config)
-    )
-  }
-
-  return new Promise((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let settled = false
-    const cleanup = () => {
-      if (timer !== undefined) {
-        clearTimeout(timer)
-        timer = undefined
-      }
-
-      try {
-        signal?.removeEventListener('abort', onAbort)
-      } catch {
-        // Cleanup failures must not retain a queue entry.
-      }
-    }
-    const rejectOnce = (error: unknown) => {
-      if (settled) {
-        return
-      }
-
-      settled = true
-      cleanup()
-      reject(error)
-    }
-    const resolveOnce = () => {
-      if (settled) {
-        return
-      }
-
-      settled = true
-      cleanup()
-      resolve()
-    }
-    const onAbort = () => {
-      removeQueuedEntry(record, entry)
-      rejectOnce(createAbortError(signal?.reason, config))
-    }
-    const entry: QueueEntry = {
-      owner,
-      config,
-      linked: false,
-      resolve: resolveOnce,
-      reject: rejectOnce
-    }
-
-    try {
-      signal?.addEventListener('abort', onAbort, { once: true })
-    } catch (error) {
-      rejectOnce(error)
-      return
-    }
-
-    if (signal?.aborted) {
-      onAbort()
-    }
-
-    if (settled) {
-      return
-    }
-
-    if (Number.isFinite(timeout)) {
-      try {
-        timer = setTimeout(() => {
-          removeQueuedEntry(record, entry)
-          rejectOnce(
-            createLimitError('Rate limit queue wait timed out', config)
-          )
-        }, timeout)
-      } catch (error) {
-        rejectOnce(error)
-        return
-      }
-    }
-
-    appendQueue(record, entry)
-
-    try {
-      onQueued()
-    } catch (error) {
-      removeQueuedEntry(record, entry)
-      rejectOnce(error)
-    }
-  })
 }
 
 function schedule(
@@ -573,100 +447,17 @@ function trimRecords(
   }
 }
 
-function appendQueue(record: RateLimitRecord, entry: QueueEntry): void {
-  entry.prev = record.tail
-  entry.next = undefined
-  entry.linked = true
-
-  if (record.tail) {
-    record.tail.next = entry
-  } else {
-    record.head = entry
-  }
-
-  record.tail = entry
-  record.size += 1
-}
-
-function shiftQueue(record: RateLimitRecord): QueueEntry | undefined {
-  const entry = record.head
-
-  if (entry) {
-    removeQueuedEntry(record, entry)
-  }
-
-  return entry
-}
-
-function removeQueuedEntry(record: RateLimitRecord, entry: QueueEntry): void {
-  if (!entry.linked) {
-    return
-  }
-
-  const { prev, next } = entry
-
-  if (prev) {
-    prev.next = next
-  } else {
-    record.head = next
-  }
-
-  if (next) {
-    next.prev = prev
-  } else {
-    record.tail = prev
-  }
-
-  entry.prev = undefined
-  entry.next = undefined
-  entry.linked = false
-  record.size -= 1
-
-  if (record.size === 0) {
-    clearRecordTimer(record)
-  }
-}
-
-function clearRecordTimer(record: RateLimitRecord): void {
-  if (record.timer !== undefined) {
-    clearTimeout(record.timer)
-    record.timer = undefined
-  }
-}
-
 function normalizeOptions(options: RateLimitPluginOptions): NormalizedOptions {
   return {
-    maxRequests: normalizePositiveInteger(options.maxRequests, 10),
+    maxRequests: normalizeInteger(options.maxRequests, 10),
     interval: normalizePositiveDuration(options.interval, 1000),
-    maxQueue: normalizeNonNegativeInteger(options.maxQueue, 1000),
+    maxQueue: normalizeInteger(options.maxQueue, 1000, 0),
     queueTimeout: normalizeDuration(options.queueTimeout, 30000),
-    maxKeys: normalizePositiveInteger(options.maxKeys, 1000),
+    maxKeys: normalizeInteger(options.maxKeys, 1000),
     createKey: options.createKey ?? resolveRequestOrigin,
     sharedRetryAfter: options.sharedRetryAfter ?? true,
     maxRetryAfter: normalizePositiveDuration(options.maxRetryAfter, 60000)
   }
-}
-
-function normalizePositiveInteger(
-  value: number | undefined,
-  fallback: number
-): number {
-  if (value === undefined || !Number.isFinite(value)) {
-    return fallback
-  }
-
-  return Math.max(1, Math.floor(value))
-}
-
-function normalizeNonNegativeInteger(
-  value: number | undefined,
-  fallback: number
-): number {
-  if (value === undefined || !Number.isFinite(value)) {
-    return fallback
-  }
-
-  return Math.max(0, Math.floor(value))
 }
 
 function normalizePositiveDuration(
@@ -678,61 +469,4 @@ function normalizePositiveDuration(
   }
 
   return Math.min(Math.max(1, value), MAX_TIMER_DELAY)
-}
-
-function normalizeDuration(
-  value: number | undefined,
-  fallback: number
-): number {
-  if (value === undefined) {
-    return fallback
-  }
-
-  if (!Number.isFinite(value)) {
-    return value > 0 ? Number.POSITIVE_INFINITY : 0
-  }
-
-  return Math.min(Math.max(0, value), MAX_TIMER_DELAY)
-}
-
-function normalizeKey(key: string): string {
-  const normalized = String(key).trim()
-
-  return normalized || 'default'
-}
-
-function createLimitError(
-  message: string,
-  config: RequestConfig
-): RequestError {
-  return new RequestError(message, {
-    code: 'RATE_LIMIT',
-    config
-  })
-}
-
-function createAbortError(
-  reason: unknown,
-  config: RequestConfig
-): RequestError {
-  if (isRequestError(reason)) return reason
-
-  return new RequestError(
-    'Request aborted while waiting for rate limit permit',
-    {
-      code: 'ABORT_ERROR',
-      config,
-      cause: reason
-    }
-  )
-}
-
-function createRemovedError(config: RequestConfig): RequestError {
-  return new RequestError(
-    'Rate limit plugin removed while request was queued',
-    {
-      code: 'ABORT_ERROR',
-      config
-    }
-  )
 }

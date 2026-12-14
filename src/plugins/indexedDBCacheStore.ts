@@ -618,10 +618,22 @@ export class IndexedDBCacheStore implements CacheStore {
   }
 
   private getDatabase(): Promise<IDBDatabase> {
-    this.database ??= openCacheDatabase(
+    if (this.database) return this.database
+
+    // Only discard the connection this attempt owns. An explicit close
+    // followed by another read may already have started a newer open.
+    const release = () => {
+      if (this.database === pending) this.database = undefined
+    }
+    const pending = openCacheDatabase(
       this.factory,
       this.databaseName
     ).then(async database => {
+      database.onclose = release
+      database.onversionchange = () => {
+        release()
+        database.close()
+      }
       try {
         const summaries = await pruneOlderSchemaRecords(
           database,
@@ -635,6 +647,8 @@ export class IndexedDBCacheStore implements CacheStore {
         throw error
       }
     })
-    return this.database
+    this.database = pending
+    void pending.catch(release)
+    return pending
   }
 }

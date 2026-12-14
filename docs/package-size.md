@@ -36,14 +36,38 @@ pnpm benchmark:consumer-size:check .artifacts/package-size/consumer.json
 ```
 
 The measurement uses esbuild with a minified ESM browser build targeting
-ES2020. Its eight small application entries cover the root and core imports,
-retry and cache plugin combinations, and the standalone schema-error helper. It reports the final JavaScript
+ES2020. Its fifteen application entries cover root and core imports, Lite,
+retry and cache combinations, schema errors and six optional utilities. It reports the final JavaScript
 bytes, gzip bytes, and input module count. Run `pnpm build` first so the
 measurement uses current `dist` output. These application bundle sizes differ
 from the transitive package closure budgets below: a bundler can remove unused
 exports and combine shared chunks. The consumer report is checked against
 `benchmark/consumer-size-budget.json` in CI and recorded alongside the package
 size report.
+
+## Optional utilities and scheduling
+
+The local candidate based on 2.0.0 (`4b1afb3`, 2026-12-14) adds six separate
+entry points. The consumer benchmark bundles each independently, with no
+framework runtime included. The Vue and React bindings accept the application's
+hooks. Their standalone sizes include the scope implementation, so adding these
+numbers together would double-count shared code.
+
+The npm package ships ESM, CommonJS and declarations for all six entries.
+The previous 149,500 / 524,000 byte packed and unpacked limits could not
+accommodate those artifacts. The first complete build measured 157,452 /
+545,805 bytes. The revised limits are 158,000 / 547,000 bytes. Priority queues
+also share scheduling code between limiters, increasing the rate-limit closure
+to about 3,550 gzip bytes. The additional shared chunks and type references
+increase separately compressed closure sizes, including the root declarations.
+The per-file limits in `test/package/size-budget.json` account for these costs.
+The raw core, retry and cache ceilings were tightened.
+
+The browser limits are independently enforced for both single and split
+bundles. No existing browser budget increased. Lite now has a 2,048 byte gzip
+ceiling, including invalid option normalization. The six new limits apply
+individually to the exported utilities, including both transfer directions
+in the resumable fixture.
 
 ## Composed lifecycle contracts
 

@@ -1,48 +1,48 @@
 {
   "files": {
     "dist/index.js": {
-      "bytes": 145800,
-      "gzipBytes": 52900,
+      "bytes": 145000,
+      "gzipBytes": 53000,
       "transitive": true
     },
     "dist/index.cjs": {
-      "bytes": 150000,
-      "gzipBytes": 54100,
+      "bytes": 149800,
+      "gzipBytes": 54200,
       "transitive": true
     },
     "dist/index.d.ts": {
-      "bytes": 69600,
-      "gzipBytes": 21650,
+      "bytes": 70000,
+      "gzipBytes": 22000,
       "transitive": true
     },
     "dist/index.d.cts": {
-      "bytes": 71900,
-      "gzipBytes": 21900,
+      "bytes": 72300,
+      "gzipBytes": 22200,
       "transitive": true
     },
     "dist/core.js": {
-      "bytes": 49500,
-      "gzipBytes": 18300,
+      "bytes": 49000,
+      "gzipBytes": 18400,
       "transitive": true
     },
     "dist/plugins/retry.js": {
-      "bytes": 8180,
-      "gzipBytes": 3390,
+      "bytes": 7300,
+      "gzipBytes": 3320,
       "transitive": true
     },
     "dist/plugins/cache.js": {
-      "bytes": 46500,
-      "gzipBytes": 14600,
+      "bytes": 46400,
+      "gzipBytes": 14700,
       "transitive": true
     },
     "dist/plugins/memory-cache.js": {
-      "bytes": 5000,
-      "gzipBytes": 2300,
+      "bytes": 4700,
+      "gzipBytes": 2200,
       "transitive": true
     },
     "dist/plugins/rate-limit.js": {
-      "bytes": 8200,
-      "gzipBytes": 3250,
+      "bytes": 7900,
+      "gzipBytes": 3600,
       "transitive": true
     },
     "dist/plugins/opentelemetry.js": {
@@ -52,17 +52,17 @@
     },
     "dist/plugins/opentelemetry-metrics.js": {
       "bytes": 6550,
-      "gzipBytes": 3100,
+      "gzipBytes": 3200,
       "transitive": true
     },
     "dist/testing.js": {
       "bytes": 13175,
-      "gzipBytes": 5500,
+      "gzipBytes": 5650,
       "transitive": true
     }
   },
   "package": {
-    "bytes": 149500,
-    "unpackedBytes": 524000
+    "bytes": 158000,
+    "unpackedBytes": 547000
   }
 }

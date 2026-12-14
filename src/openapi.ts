@@ -115,7 +115,9 @@ function interpolate(path: string, values?: Record<string, unknown>): string {
   return url
 }
 
-function configure(path: string, method: HttpMethod, options: RuntimeOptions = {}): RequestConfig {
+function configure(
+  client: Client, path: string, method: HttpMethod, options: RuntimeOptions = {}
+): RequestConfig {
   const { params, body, ...rest } = options
   if (params?.cookie !== undefined) invalid('Use Fetch credentials for cookies')
   const config: RequestConfig = {
@@ -123,15 +125,20 @@ function configure(path: string, method: HttpMethod, options: RuntimeOptions = {
     // An omitted operation body must clear any inherited body format.
     json: body, responseType: 'json', throwHttpErrors: true
   }
-  if (params?.header) {
+  if (params?.header || rest.headers !== undefined) {
     const headers = new Headers(rest.headers)
-    for (const [key, value] of Object.entries(params.header)) {
+    for (const [key, value] of Object.entries(params?.header ?? {})) {
       if (value !== undefined) headers.set(key, scalar(value))
     }
-    config.headers = headers
+    // Preserve core’s last-value handling for ordinary duplicate header tuples.
+    if (params?.header) config.headers = headers
   }
   if (params?.query) {
-    if (!config.querySerializer) {
+    // Match core's spread semantics: explicit undefined clears the default.
+    const serializer = Object.prototype.hasOwnProperty.call(config, 'querySerializer')
+      ? config.querySerializer
+      : client.querySerializer
+    if (!serializer) {
       for (const value of Object.values(params.query)) {
         for (const item of Array.isArray(value) ? value : [value]) {
           if (item != null) scalar(item)
@@ -150,7 +157,13 @@ export function createOpenAPIClient<Paths extends object>(
   const client = 'client' in options ? options.client : createClient(options)
   const methods = (response: boolean) => {
     const send = (method: HttpMethod) => async (path: string, input?: RuntimeOptions) => {
-      const config = configure(path, method, input)
+      let config: RequestConfig
+      try {
+        config = configure(client, path, method, input)
+      } catch (cause) {
+        if (isRequestError(cause)) throw cause
+        throw new RequestError('Invalid OpenAPI parameters', { code: 'CONFIG_ERROR', cause })
+      }
       if (!response) return client.request(config)
       try {
         return await client.requestResponse(config)

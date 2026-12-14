@@ -1,11 +1,17 @@
 {
-  "lite: JSON": 2300,
+  "lite: JSON": 2048,
   "schema errors only": 400,
   "root: basic": 14550,
-  "core: basic": 14550,
-  "core + retry": 15950,
-  "core + cache": 22075,
+  "core: basic": 14480,
+  "core + retry": 15900,
+  "core + cache": 21600,
   "core + memory cache": 16075,
   "root: retry + cache": 23415,
-  "core + retry + cache": 23460
+  "core + retry + cache": 23000,
+  "scope": 680,
+  "vue": 780,
+  "react": 780,
+  "offline": 1250,
+  "diagnostics": 460,
+  "resumable": 1980
 }

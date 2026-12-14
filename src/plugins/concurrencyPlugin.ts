@@ -1,5 +1,7 @@
-import { isRequestError, RequestError } from '../errors'
-import { MAX_TIMER_DELAY } from '../utils/maxTimerDelay'
+import {
+  aborted, checkPriority, enqueue, limited, normalizeDuration, normalizeInteger,
+  normalizeKey, removed, removeOwner, shiftQueue, type AdmissionQueue
+} from './admissionQueue'
 import type { RequestConfig } from '../types'
 import type { Plugin } from './Plugin'
 import { resolveRequestOrigin } from '../utils/resolveRequestOrigin'
@@ -54,22 +56,9 @@ export interface ConcurrencyPlugin extends Plugin {
   getState(key: string): Readonly<ConcurrencyState>
 }
 
-interface ConcurrencyRecord {
+interface ConcurrencyRecord extends AdmissionQueue {
   key: string
   active: number
-  head?: QueueEntry
-  tail?: QueueEntry
-  size: number
-}
-
-interface QueueEntry {
-  owner: object
-  config: RequestConfig
-  prev?: QueueEntry
-  next?: QueueEntry
-  linked: boolean
-  resolve(): void
-  reject(error: unknown): void
 }
 
 interface NormalizedOptions {
@@ -115,6 +104,9 @@ export function concurrencyPlugin(
           return
         }
 
+        if (!active) throw removed('Concurrency', requestContext.config)
+        const priority = requestOptions?.priority
+        if (priority !== undefined) checkPriority(priority, requestContext.config)
         const key = normalizeKey(
           requestOptions?.key ?? normalized.createKey(requestContext.config)
         )
@@ -127,17 +119,11 @@ export function concurrencyPlugin(
         }
 
         if (requestContext.config.signal?.aborted) {
-          throw createAbortError(
-            requestContext.config.signal.reason,
-            requestContext.config
-          )
+          throw aborted('Concurrency', requestContext.config)
         }
 
         if (record.size >= normalized.maxQueue) {
-          throw createLimitError(
-            'Concurrency queue is full',
-            requestContext.config
-          )
+          throw limited('Concurrency', requestContext.config)
         }
 
         const timeout = normalizeDuration(
@@ -145,11 +131,11 @@ export function concurrencyPlugin(
           normalized.queueTimeout
         )
 
-        return enqueue(record, requestContext, timeout, owner, () => {
+        return enqueue(record, requestContext.config, 'Concurrency', owner, timeout, priority, () => {
           admissions.set(requestContext, record)
         }).then(() => {
           if (!active) {
-            throw createRemovedError(requestContext.config)
+            throw removed('Concurrency', requestContext.config)
           }
         })
       })
@@ -175,15 +161,7 @@ export function concurrencyPlugin(
         installations -= 1
 
         for (const record of records.values()) {
-          let entry = record.head
-          while (entry) {
-            const next = entry.next
-            if (entry.owner === owner) {
-              removeQueuedEntry(record, entry)
-              entry.reject(createRemovedError(entry.config))
-            }
-            entry = next
-          }
+          removeOwner(record, owner, 'Concurrency')
         }
 
         for (const record of admissions.values()) {
@@ -194,117 +172,6 @@ export function concurrencyPlugin(
       }
     }
   }
-}
-
-function enqueue(
-  record: ConcurrencyRecord,
-  context: {
-    config: RequestConfig
-  },
-  timeout: number,
-  owner: object,
-  onAdmitted: () => void
-): Promise<void> {
-  const { config } = context
-  const signal = config.signal
-
-  if (signal?.aborted) {
-    return Promise.reject(createAbortError(signal.reason, config))
-  }
-
-  if (timeout <= 0) {
-    return Promise.reject(
-      createLimitError('Concurrency queue wait timed out', config)
-    )
-  }
-
-  return new Promise((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let settled = false
-
-    const remove = () => removeQueuedEntry(record, entry)
-    const cleanup = () => {
-      if (timer !== undefined) {
-        clearTimeout(timer)
-        timer = undefined
-      }
-
-      try {
-        signal?.removeEventListener('abort', onAbort)
-      } catch {
-        // Cleanup failures must not retain a queue entry.
-      }
-    }
-    const rejectOnce = (error: unknown) => {
-      if (settled) {
-        return
-      }
-
-      settled = true
-      cleanup()
-      reject(error)
-    }
-    const resolveOnce = () => {
-      if (settled) {
-        return
-      }
-
-      settled = true
-      cleanup()
-      onAdmitted()
-      resolve()
-    }
-    const onAbort = () => {
-      remove()
-      rejectOnce(createAbortError(signal?.reason, config))
-    }
-    const entry: QueueEntry = {
-      owner,
-      config,
-      linked: false,
-      resolve: resolveOnce,
-      reject: rejectOnce
-    }
-
-    try {
-      signal?.addEventListener('abort', onAbort, {
-        once: true
-      })
-    } catch (error) {
-      rejectOnce(error)
-      return
-    }
-
-    if (signal?.aborted) {
-      onAbort()
-    }
-
-    if (settled) {
-      return
-    }
-
-    if (Number.isFinite(timeout)) {
-      try {
-        timer = setTimeout(() => {
-          remove()
-          rejectOnce(
-            createLimitError('Concurrency queue wait timed out', config)
-          )
-        }, timeout)
-      } catch (error) {
-        rejectOnce(error)
-        return
-      }
-
-      if (settled) {
-        clearTimeout(timer)
-        timer = undefined
-        return
-      }
-    }
-
-    appendQueue(record, entry)
-  })
 }
 
 function releaseAdmission(
@@ -377,151 +244,14 @@ function trimRecords(
   }
 }
 
-function appendQueue(
-  record: ConcurrencyRecord,
-  entry: QueueEntry
-): void {
-  entry.prev = record.tail
-  entry.next = undefined
-  entry.linked = true
-
-  if (record.tail) {
-    record.tail.next = entry
-  } else {
-    record.head = entry
-  }
-
-  record.tail = entry
-  record.size += 1
-}
-
-function shiftQueue(
-  record: ConcurrencyRecord
-): QueueEntry | undefined {
-  const entry = record.head
-
-  if (entry) {
-    removeQueuedEntry(record, entry)
-  }
-
-  return entry
-}
-
-function removeQueuedEntry(
-  record: ConcurrencyRecord,
-  entry: QueueEntry
-): void {
-  if (!entry.linked) {
-    return
-  }
-
-  const { prev, next } = entry
-
-  if (prev) {
-    prev.next = next
-  } else {
-    record.head = next
-  }
-
-  if (next) {
-    next.prev = prev
-  } else {
-    record.tail = prev
-  }
-
-  entry.prev = undefined
-  entry.next = undefined
-  entry.linked = false
-  record.size -= 1
-}
-
 function normalizeOptions(
   options: ConcurrencyPluginOptions
 ): NormalizedOptions {
   return {
-    maxConcurrent: normalizePositiveInteger(options.maxConcurrent, 10),
-    maxQueue: normalizeNonNegativeInteger(options.maxQueue, 1000),
+    maxConcurrent: normalizeInteger(options.maxConcurrent, 10),
+    maxQueue: normalizeInteger(options.maxQueue, 1000, 0),
     queueTimeout: normalizeDuration(options.queueTimeout, 30000),
-    maxKeys: normalizePositiveInteger(options.maxKeys, 1000),
+    maxKeys: normalizeInteger(options.maxKeys, 1000),
     createKey: options.createKey ?? resolveRequestOrigin
   }
-}
-
-function normalizePositiveInteger(
-  value: number | undefined,
-  fallback: number
-): number {
-  if (value === undefined || !Number.isFinite(value)) {
-    return fallback
-  }
-
-  return Math.max(1, Math.floor(value))
-}
-
-function normalizeNonNegativeInteger(
-  value: number | undefined,
-  fallback: number
-): number {
-  if (value === undefined || !Number.isFinite(value)) {
-    return fallback
-  }
-
-  return Math.max(0, Math.floor(value))
-}
-
-function normalizeDuration(
-  value: number | undefined,
-  fallback: number
-): number {
-  if (value === undefined) {
-    return fallback
-  }
-
-  if (!Number.isFinite(value)) {
-    return value > 0 ? Number.POSITIVE_INFINITY : 0
-  }
-
-  return Math.min(Math.max(0, value), MAX_TIMER_DELAY)
-}
-
-function normalizeKey(key: string): string {
-  const normalized = String(key).trim()
-
-  return normalized || 'default'
-}
-
-function createLimitError(
-  message: string,
-  config: RequestConfig
-): RequestError {
-  return new RequestError(message, {
-    code: 'CONCURRENCY_LIMIT',
-    config
-  })
-}
-
-function createAbortError(
-  reason: unknown,
-  config: RequestConfig
-): RequestError {
-  if (isRequestError(reason)) return reason
-
-  return new RequestError(
-    'Request aborted while waiting for concurrency permit',
-    {
-      code: 'ABORT_ERROR',
-      config,
-      cause: reason
-    }
-  )
-}
-
-function createRemovedError(config: RequestConfig): RequestError {
-  return new RequestError(
-    'Concurrency plugin removed while request was queued',
-    {
-      code: 'ABORT_ERROR',
-      config
-    }
-  )
 }

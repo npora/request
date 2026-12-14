@@ -692,9 +692,12 @@ Requires `concurrencyPlugin()`.
 | --- | --- | --- |
 | `enabled` | `true` | Apply the concurrency limit. |
 | `key` | resolved request origin | Override queue isolation. |
+| `priority` | `'normal'` | `'high'`, `'normal'` or `'low'`. Waiting items of equal priority use FIFO. |
 | `queueTimeout` | plugin-level value | Maximum time waiting for a permit, capped at `2_147_483_647`. |
 
 Queue overflow and queue timeout fail with `CONCURRENCY_LIMIT`.
+See [queue priorities and offline recovery](./scheduling.md) for the optional
+`offlinePlugin()` and examples using both queues.
 
 ### `extensions.rateLimit`
 
@@ -704,6 +707,7 @@ Requires `rateLimitPlugin()`.
 | --- | --- | --- |
 | `enabled` | `true` | Apply the transport-attempt rate limit. |
 | `key` | resolved request origin | Override rolling-window isolation. |
+| `priority` | `'normal'` | `'high'`, `'normal'` or `'low'`. Waiting items of equal priority use FIFO. |
 | `queueTimeout` | plugin-level value | Maximum time waiting for a permit, capped at `2_147_483_647`. |
 | `sharedRetryAfter` | `true` | Allow this request's 429 response to update its key's shared cooldown. |
 

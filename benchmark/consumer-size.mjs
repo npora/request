@@ -9,6 +9,12 @@ import { summarizeBrowserBundle } from './browser-bundle.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const scenarios = {
+  'scope': "export { createRequestScope } from '@npora/request/scope'",
+  'vue': "export { createVueUseRequestScope } from '@npora/request/vue'",
+  'react': "export { createReactUseRequestScope } from '@npora/request/react'",
+  'offline': "export { offlinePlugin } from '@npora/request/offline'",
+  'diagnostics': "export { diagnosticsPlugin } from '@npora/request/diagnostics'",
+  'resumable': "export { uploadResumable, downloadResumable } from '@npora/request/resumable'",
   'lite: JSON': `
     import { requestJSON } from '@npora/request/lite'
     export const load = () => requestJSON('https://api.example.com/users/1')

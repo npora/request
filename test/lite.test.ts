@@ -85,3 +85,22 @@ it('propagates in-flight aborts and removes the timeout listener', async () => {
   await expect(task).rejects.toMatchObject({ code: 'ABORT_ERROR' })
   expect(remove).toHaveBeenCalledWith('abort', expect.any(Function))
 })
+
+it.each([null, false, 'GET', [], { method: 'PUTT' }, { method: 'QUERY' }, { method: ['GET'] }])(
+  'rejects invalid JavaScript options before dispatch (%j)', async options => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    await expect(requestJSON('/', options as never)).rejects.toMatchObject({
+      code: 'CONFIG_ERROR', cause: expect.any(TypeError)
+    })
+    expect(fetch).not.toHaveBeenCalled()
+  }
+)
+
+it('reads the response limit only once before installing a timeout', async () => {
+  const read = vi.fn().mockReturnValueOnce(10).mockImplementation(() => { throw Error('second read') })
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})))
+  await expect(requestJSON('/', { get maxResponseSize() { return read() }, timeout: 300 }))
+    .resolves.toEqual({})
+  expect(read).toHaveBeenCalledOnce()
+})

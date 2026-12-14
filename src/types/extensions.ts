@@ -180,6 +180,9 @@ export interface MemoryCacheOptions {
 }
 
 export interface ConcurrencyOptions {
+  /** Queue order within one key. Equal priorities use FIFO. @default 'normal' */
+  priority?: 'high' | 'normal' | 'low'
+
   /**
    * Enable concurrency limiting for this request.
    *
@@ -201,6 +204,9 @@ export interface ConcurrencyOptions {
 }
 
 export interface RateLimitOptions {
+  /** Queue order within one key. Equal priorities use FIFO. @default 'normal' */
+  priority?: 'high' | 'normal' | 'low'
+
   /** Enable request-rate limiting. @default true */
   enabled?: boolean
 

@@ -1,3 +1,6 @@
+import { createRequestScope } from '@npora/request/scope'
+import { offlinePlugin } from '@npora/request/offline'
+import { diagnosticsPlugin } from '@npora/request/diagnostics'
 import { createOpenAPIClient } from '@npora/request/openapi'
 import { paginate } from '@npora/request/pagination'
 import assert from 'node:assert/strict'
@@ -96,6 +99,18 @@ try {
   controller.abort()
   await assert.rejects(pending, error => error.code === 'ABORT_ERROR')
 
+  const events = []
+  const scope = createRequestScope()
+  client.use(offlinePlugin({ isOnline: () => true }))
+    .use(diagnosticsPlugin(event => events.push(event)))
+  assert.deepEqual(await scope.run(signal => client.get('/count', { signal })), { count: 4 })
+  scope.abort()
+  await assert.rejects(scope.run(signal => client.get('/count', { signal })),
+    error => error.code === 'ABORT_ERROR')
+  assert.equal(count, 4)
+  assert.equal(events.length, 1)
+  assert.equal(events[0].status, 200)
+  assert.equal('url' in events[0], false)
   console.log('Installed Node consumer passed.')
 } finally {
   server.closeAllConnections()

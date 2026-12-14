@@ -189,7 +189,7 @@ export class Pipeline {
 
         validatedHeaders = headers
       } catch (error) {
-        return this.fail(context, error)
+        return await this.fail(context, error)
       }
 
       if (context.response) {
@@ -199,7 +199,7 @@ export class Pipeline {
             ? await response
             : response
         } catch (error) {
-          return this.fail(context, error)
+          return await this.fail(context, error)
         }
       }
 
@@ -253,7 +253,7 @@ export class Pipeline {
             : errorHooks
 
           if (!errorHooksSucceeded) {
-            return this.fail(context, context.error, false)
+            return await this.fail(context, context.error, false)
           }
 
           let decision
@@ -267,15 +267,15 @@ export class Pipeline {
                 : resolved
             }
           } catch (retryError) {
-            return this.fail(context, retryError)
+            return await this.fail(context, retryError)
           }
 
           if (!decision?.retry) {
             if (context.fallbackResponse) {
-              return this.recoverFromError(context)
+              return await this.recoverFromError(context)
             }
 
-            return this.fail(context, context.error, false)
+            return await this.fail(context, context.error, false)
           }
 
           context.error = undefined
@@ -294,10 +294,14 @@ export class Pipeline {
               await wait
             }
           } catch (waitError) {
-            return this.fail(context, waitError)
+            return await this.fail(context, waitError)
           }
         }
       }
+    } catch (error) {
+      // Settled hooks must see even a replacement thrown by an error interceptor.
+      context.error = error
+      throw error
     } finally {
       context.endTime = Date.now()
 
@@ -344,7 +348,7 @@ export class Pipeline {
         ? await response
         : response
     } catch (error) {
-      return this.fail(context, error)
+      return await this.fail(context, error)
     } finally {
       context.fallbackResponse = undefined
     }

@@ -2,6 +2,12 @@ import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   entry: {
+    diagnostics: 'src/diagnostics.ts',
+    scope: 'src/scope.ts',
+    react: 'src/react.ts',
+    vue: 'src/vue.ts',
+    offline: 'src/offline.ts',
+    resumable: 'src/resumable.ts',
     lite: 'src/lite.ts',
     openapi: 'src/openapi.ts',
     pagination: 'src/pagination.ts',

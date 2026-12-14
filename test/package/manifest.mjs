@@ -44,7 +44,7 @@ try {
     .sort()
 
   const requiredPaths = [
-    ...['lite', 'openapi', 'pagination'].flatMap(name =>
+    ...['lite', 'openapi', 'pagination', 'diagnostics', 'scope', 'react', 'vue', 'offline', 'resumable'].flatMap(name =>
       ['js', 'cjs', 'd.ts', 'd.cts'].map(ext => `dist/${name}.${ext}`)
     ),
     'LICENSE',

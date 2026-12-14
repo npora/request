@@ -2,10 +2,8 @@ import { FetchAdapter } from '../adapters'
 import { ConfigMerger, Pipeline } from '../core'
 import { InterceptorManager } from '../interceptors'
 import { PluginHooks } from '../interceptors/PluginHooks'
-import type {
-  Plugin,
-  PluginCleanup
-} from '../plugins/Plugin'
+import type { Plugin } from '../plugins/Plugin'
+import { PluginRegistry } from './PluginRegistry'
 import { PluginError } from '../plugins/PluginError'
 import { createPluginScope } from '../plugins/PluginScope'
 import type {
@@ -44,10 +42,7 @@ export class Client {
 
   private readonly adapter: Adapter
 
-  private readonly installedPlugins = new Map<
-    string,
-    InstalledPlugin
-  >()
+  private readonly installedPlugins = new PluginRegistry()
 
   private readonly hooks = new PluginHooks()
 
@@ -99,12 +94,17 @@ export class Client {
     })
   }
 
+  /** Serializer available to typed request wrappers without exposing mutable defaults. */
+  get querySerializer(): RequestConfig['querySerializer'] {
+    return this.defaults.querySerializer
+  }
+
   use(plugin: Plugin): this {
     if (this.installedPlugins.has(plugin.name)) {
       return this
     }
 
-    this.validatePlugin(plugin)
+    this.installedPlugins.validate(plugin)
 
     const scope = createPluginScope(
       this.interceptors,
@@ -150,9 +150,9 @@ export class Client {
       return this
     }
 
-    const dependent = this.findDependent(pluginName)
+    const dependent = this.installedPlugins.findDependent(pluginName)
 
-    if (dependent) {
+    if (dependent !== undefined) {
       throw new PluginError(
         `Cannot remove plugin "${pluginName}" while "${dependent}" depends on it`,
         {
@@ -695,66 +695,6 @@ export class Client {
       url: requestConfig.url
     })
   }
-
-  private validatePlugin(plugin: Plugin): void {
-    const missingDependency = plugin.requires?.find(name => {
-      return !this.installedPlugins.has(name)
-    })
-
-    if (missingDependency) {
-      throw new PluginError(
-        `Plugin "${plugin.name}" requires "${missingDependency}"`,
-        {
-          code: 'MISSING_DEPENDENCY',
-          plugin: plugin.name,
-          relatedPlugin: missingDependency
-        }
-      )
-    }
-
-    const directConflict = plugin.conflicts?.find(name => {
-      return this.installedPlugins.has(name)
-    })
-
-    if (directConflict) {
-      throw new PluginError(
-        `Plugin "${plugin.name}" conflicts with "${directConflict}"`,
-        {
-          code: 'PLUGIN_CONFLICT',
-          plugin: plugin.name,
-          relatedPlugin: directConflict
-        }
-      )
-    }
-
-    for (const installed of this.installedPlugins.values()) {
-      if (installed.plugin.conflicts?.includes(plugin.name)) {
-        throw new PluginError(
-          `Plugin "${plugin.name}" conflicts with "${installed.plugin.name}"`,
-          {
-            code: 'PLUGIN_CONFLICT',
-            plugin: plugin.name,
-            relatedPlugin: installed.plugin.name
-          }
-        )
-      }
-    }
-  }
-
-  private findDependent(pluginName: string): string | undefined {
-    for (const installed of this.installedPlugins.values()) {
-      if (installed.plugin.requires?.includes(pluginName)) {
-        return installed.plugin.name
-      }
-    }
-
-    return undefined
-  }
-}
-
-interface InstalledPlugin {
-  plugin: Plugin
-  cleanup: PluginCleanup
 }
 
 function readResponseData<T>(response: NporaResponse<T>): T {

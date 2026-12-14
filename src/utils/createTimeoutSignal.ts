@@ -37,46 +37,19 @@ export function createTimeoutSignal(
     }
   }
 
-  if (signal) {
-    onAbort = () => {
-      clear()
-      controller.abort(
-        signal.reason ??
-        new RequestError('Request aborted', {
-          code: 'ABORT_ERROR'
-        })
-      )
-    }
-
-    try {
-      signal.addEventListener(
-        'abort',
-        onAbort,
-        {
-          once: true
-        }
-      )
-    } catch (error) {
-      clear()
-      throw error
-    }
-
-    // AbortSignal does not replay an abort event to a listener registered
-    // after the signal has transitioned. Recheck the source after listener
-    // setup so an abort racing with registration cannot be missed.
-    if (signal.aborted && !controller.signal.aborted) {
-      onAbort()
-    }
-
-    if (controller.signal.aborted) {
-      return {
-        signal: controller.signal,
-        clear
-      }
-    }
-  }
-
+  const result = { signal: controller.signal, clear }
   try {
+    if (signal) {
+      onAbort = () => {
+        clear()
+        controller.abort(signal.reason ?? new RequestError('Request aborted', { code: 'ABORT_ERROR' }))
+      }
+      signal.addEventListener('abort', onAbort, { once: true })
+      // Abort events are not replayed when registration races cancellation.
+      if (signal.aborted) onAbort?.()
+      if (controller.signal.aborted) return result
+    }
+
     timer = setTimeout(() => {
       clear()
       controller.abort(
@@ -94,10 +67,7 @@ export function createTimeoutSignal(
     clear()
   }
 
-  return {
-    signal: controller.signal,
-    clear
-  }
+  return result
 }
 
 function noop(): void {}
