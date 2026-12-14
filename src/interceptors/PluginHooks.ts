@@ -36,17 +36,17 @@ export type RetryHook = (
  * can iterate a stable array without allocating and sorting per request.
  */
 export class PluginHooks {
-  private readonly requestHooks = new HookRegistry<RequestHook>()
+  readonly requestHooks = new HookRegistry<RequestHook>()
 
-  private readonly transportHooks = new HookRegistry<RequestHook>()
+  readonly transportHooks = new HookRegistry<RequestHook>()
 
-  private readonly responseHooks = new HookRegistry<RequestHook>()
+  readonly responseHooks = new HookRegistry<RequestHook>()
 
-  private readonly errorHooks = new HookRegistry<RequestHook>()
+  readonly errorHooks = new HookRegistry<RequestHook>()
 
-  private readonly settledHooks = new HookRegistry<RequestHook>()
+  readonly settledHooks = new HookRegistry<RequestHook>()
 
-  private readonly retryHooks = new HookRegistry<RetryHook>()
+  readonly retryHooks = new HookRegistry<RetryHook>()
 
   private rawResponseHooks = 0
 
@@ -61,32 +61,8 @@ export class PluginHooks {
     )
   }
 
-  get hasRequestHooks(): boolean {
-    return this.requestHooks.active
-  }
-
-  get hasResponseHooks(): boolean {
-    return this.responseHooks.active
-  }
-
   get hasRawResponseHooks(): boolean {
     return this.rawResponseHooks > 0
-  }
-
-  get hasTransportHooks(): boolean {
-    return this.transportHooks.active
-  }
-
-  get hasErrorHooks(): boolean {
-    return this.errorHooks.active
-  }
-
-  get hasRetryHooks(): boolean {
-    return this.retryHooks.active
-  }
-
-  get hasSettledHooks(): boolean {
-    return this.settledHooks.active
   }
 
   onRequest(
@@ -147,25 +123,6 @@ export class PluginHooks {
     return this.settledHooks.register(hook, options)
   }
 
-  runRequest(context: RequestContext<unknown>): void | Promise<void> {
-    return runHooks(this.requestHooks.values(), context)
-  }
-
-  runResponse(context: RequestContext<unknown>): void | Promise<void> {
-    return runHooks(this.responseHooks.values(), context)
-  }
-
-  runTransport(context: RequestContext<unknown>): void | Promise<void> {
-    return runTransportHooks(
-      this.transportHooks.values(),
-      context
-    )
-  }
-
-  runError(context: RequestContext<unknown>): void | Promise<void> {
-    return runHooks(this.errorHooks.values(), context)
-  }
-
   runSettled(context: RequestContext<unknown>): void | Promise<void> {
     return runSettledHooks(
       this.settledHooks.values(),
@@ -190,9 +147,11 @@ const NO_RETRY_DECISION: RetryDecision = {
   delay: 0
 }
 
-function runHooks(
+/** Transport hooks alone stop once an earlier hook supplies a response. */
+export function runHooks(
   hooks: readonly RequestHook[],
   context: RequestContext<unknown>,
+  transport = false,
   startIndex = 0
 ): void | Promise<void> {
   if (startIndex === 0 && hooks.length === 1) {
@@ -204,33 +163,13 @@ function runHooks(
 
     if (isPromiseLike(result)) {
       return Promise.resolve(result).then(() => {
-        return runHooks(hooks, context, index + 1)
-      })
-    }
-  }
-}
-
-function runTransportHooks(
-  hooks: readonly RequestHook[],
-  context: RequestContext<unknown>,
-  startIndex = 0
-): void | Promise<void> {
-  if (startIndex === 0 && hooks.length === 1) {
-    return hooks[0]?.(context)
-  }
-
-  for (let index = startIndex; index < hooks.length; index += 1) {
-    const result = hooks[index]?.(context)
-
-    if (isPromiseLike(result)) {
-      return Promise.resolve(result).then(() => {
-        return context.response
+        return transport && context.response
           ? undefined
-          : runTransportHooks(hooks, context, index + 1)
+          : runHooks(hooks, context, transport, index + 1)
       })
     }
 
-    if (context.response) {
+    if (transport && context.response) {
       return
     }
   }
@@ -241,18 +180,6 @@ function runSettledHooks(
   context: RequestContext<unknown>,
   startIndex = 0
 ): void | Promise<void> {
-  if (startIndex === 0 && hooks.length === 1) {
-    try {
-      const result = hooks[0]?.(context)
-
-      return isPromiseLike(result)
-        ? Promise.resolve(result).catch(ignoreSettledError)
-        : undefined
-    } catch {
-      return
-    }
-  }
-
   for (let index = startIndex; index < hooks.length; index += 1) {
     try {
       const result = hooks[index]?.(context)
@@ -301,15 +228,12 @@ function resolveRetryHooks(
 function ignoreSettledError(): void {}
 
 interface HookEntry<Hook> {
-  id: number
   hook: Hook
   priority: number
 }
 
 class HookRegistry<Hook> {
-  private id = 0
-
-  private readonly hooks = new Map<number, HookEntry<Hook>>()
+  private readonly hooks = new Set<HookEntry<Hook>>()
 
   private orderedHooks: Hook[] = []
 
@@ -321,17 +245,12 @@ class HookRegistry<Hook> {
     hook: Hook,
     options: HookOptions
   ): HookDisposer {
-    const id = this.id++
-
-    this.hooks.set(id, {
-      id,
-      hook,
-      priority: normalizePriority(options.priority)
-    })
+    const entry = { hook, priority: normalizePriority(options.priority) }
+    this.hooks.add(entry)
     this.refreshOrder()
 
     return () => {
-      if (this.hooks.delete(id)) {
+      if (this.hooks.delete(entry)) {
         this.refreshOrder()
       }
     }
@@ -342,15 +261,9 @@ class HookRegistry<Hook> {
   }
 
   private refreshOrder(): void {
-    this.orderedHooks = [
-      ...this.hooks.values()
-    ]
-      .sort((first, second) => {
-        return (
-          second.priority - first.priority ||
-          first.id - second.id
-        )
-      })
+    // Stable sort keeps insertion order for equal priorities.
+    this.orderedHooks = [...this.hooks]
+      .sort((first, second) => second.priority - first.priority)
       .map(entry => entry.hook)
   }
 }

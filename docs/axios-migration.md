@@ -41,6 +41,7 @@ A generic such as `<User>` does not validate server data. Use an endpoint's
 | `axios.create(defaults)` | `createClient(defaults)` |
 | `get(url, { params })` | `get(url, { query })` for flat objects, or `{ searchParams }` for `URLSearchParams` |
 | `post(url, data, config)` | `post(url, { ...config, json: data })` for JSON |
+| Binary downloads with `responseType: 'arraybuffer'` | Use `responseType: 'arrayBuffer'` and read a native `ArrayBuffer` |
 | Raw body or multipart payload | `body`, `form`, or `formData`; choose exactly one body option |
 | `paramsSerializer` | `querySerializer`; check the resulting wire format |
 | `withCredentials: true` | `fetchOptions: { credentials: 'include' }` |
@@ -137,6 +138,11 @@ plugins or interceptors. Install behavior explicitly on each derived client.
 In SSR, create authenticated clients per user/request rather than sharing token
 state between users.
 
+Save the ID returned by each interceptor manager and call its `eject(id)`
+during teardown. For parallel reads, `Promise.all` preserves the input order.
+Pass each request its own headers so that concurrent calls cannot overwrite
+the defaults of another request.
+
 ## Add optional behavior after the basic migration
 
 ```ts
@@ -155,6 +161,28 @@ limits active logical requests. Neither limits upload/download bytes per second
 like Axios's Node `maxRate`. Native Fetch does not expose a portable bandwidth
 setting. Large-file applications should implement bandwidth policy in their
 transport, and keep its cancellation and backpressure behavior covered by tests.
+
+To migrate an Axios response interceptor that handles 401, install the
+authentication plugin on the authenticated client. Keep the refresh call
+on a separate client to avoid recursive refresh. Supply a session-scoped
+storage implementation and a refresh callback that returns the new token.
+
+```ts
+import { authPlugin } from '@npora/request/plugins/auth'
+import type { AuthTokenStorage } from '@npora/request/plugins/auth'
+
+function sessionClient(storage: AuthTokenStorage, refreshToken: () => Promise<string>) {
+  return createClient({ baseURL: '/api', totalTimeout: 12000 })
+    .use(authPlugin({ storage, refreshToken }))
+}
+```
+
+The plugin coalesces concurrent refreshes within the same plugin instance.
+At logout, abort outstanding calls, uninstall the plugin and clear the session
+storage. Give the next account its own plugin instance. The
+[session regression suite](../test/session-stream-regression.test.ts) checks
+a burst of 50 expired reads with 10 cancellations and a late refresh after
+an account change.
 
 Use the [session workflow](workflows.md#build-a-session-client) for concurrent
 auth refresh, cache invalidation, cancellation, and logout. For transfer
@@ -182,7 +210,7 @@ including array encoding, multipart values, credentials, and error handling.
 ## Compare real HTTP requests
 
 The [migration contract suite](../benchmark/competitors/axios-migration.test.mjs)
-compares the built package with pinned Axios 1.21.1 using both its Node HTTP
+compares the built package with pinned Axios 1.22.0 using both its Node HTTP
 and Fetch adapters against the same loopback HTTP server:
 
 ```sh
@@ -191,12 +219,14 @@ pnpm build
 pnpm test:migration:axios
 ```
 
-The 26 cases cover literal Link defaults in null-prototype header maps,
+The 34 cases cover literal Link defaults in null-prototype header maps,
 base paths, scalar query encoding, repeated query keys,
 explicit bracket-array serialization, JSON bodies, response metadata,
 multipart fields and file contents, HTTP failures, custom status acceptance,
 explicit authentication/XSRF headers, URL-encoded forms, default redirects,
-manual Fetch redirects, each library's timeout classification,
+manual Fetch redirects, byte-for-byte binary downloads, interceptor removal,
+parallel reads with per-request headers, one 401 refresh with credential reuse,
+each library's timeout classification,
 and cancellation after the server receives a request. CI runs this suite in
 its quality job. Comparison dependencies remain in the isolated fixture;
 they add no runtime dependency to Npora Request.
@@ -227,6 +257,4 @@ OpenTelemetry Metrics plugin and select its documented request/attempt/stream
 measurements; their timing boundaries are not automatically equivalent to
 Axios's duration. The historical 1.20.0 comparison reports remain archived;
 use the [reliability patch comparison](measurements/fetch-capability/README.md)
-for the historical 1.21.0 fixture. The current fixture uses 1.21.1, which fixes
-its response timer's Next.js prerendering compatibility and raises the minimum
-redirect dependency version. See [Axios's release notes](https://github.com/axios/axios/releases/tag/v1.21.1).
+for the historical 1.21.0 fixture.

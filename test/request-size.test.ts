@@ -13,6 +13,21 @@ afterEach(() => {
 })
 
 describe('request body size limits', () => {
+  it.each(['aé中😀', '\ud800x', 'x\udc00', '\ud800\ud800\udc00'])(
+    'matches UTF-8 byte boundaries for %j',
+    async body => {
+      const maxRequestSize = new TextEncoder().encode(body).length
+      const fetch = vi.fn(async () => new Response('ok'))
+      const config = { url: '/upload', method: 'POST' as const, body, fetch }
+      const adapter = new FetchAdapter()
+
+      await expect(adapter.request({ ...config, maxRequestSize })).resolves.toMatchObject({ data: 'ok' })
+      await expect(adapter.request({ ...config, maxRequestSize: maxRequestSize - 1 }))
+        .rejects.toMatchObject({ code: 'REQUEST_TOO_LARGE' })
+      expect(fetch).toHaveBeenCalledOnce()
+    }
+  )
+
   it('should reject before Fetch dispatch', async () => {
     const fetchMock = vi.fn()
 

@@ -27,6 +27,8 @@ has zero runtime dependencies.
 | Try real requests in the browser | [Live playground](https://request.npora.live/playground/) |
 | Develop or deploy the website | [Online site and Cloudflare guide](https://github.com/npora/online/tree/main/request) |
 | Move an existing Axios client | [Axios migration guide](https://github.com/npora/request/blob/main/docs/axios-migration.md) |
+| Infer paths, parameters and responses | [OpenAPI JSON client](https://github.com/npora/request/blob/main/docs/openapi.md) |
+| Load pages on demand | [Async pagination](https://github.com/npora/request/blob/main/docs/pagination.md) |
 | Consume SSE or NDJSON | [Streaming responses](#streaming-responses) |
 | Run a complete session workflow | [Session example](https://github.com/npora/request/blob/main/docs/workflows.md#build-a-session-client) |
 | Refresh authentication tokens | [Authentication workflow](https://github.com/npora/request/blob/main/docs/workflows.md#refresh-authentication-tokens) |
@@ -36,6 +38,27 @@ has zero runtime dependencies.
 | Handle stable error codes | [Errors](#errors) |
 | Configure Node.js proxying, pooling, mTLS, or DNS | [Undici integration](https://github.com/npora/request/blob/main/docs/undici.md) |
 | Review runtime boundaries and release checks | [Runtime support](https://github.com/npora/request/blob/main/docs/runtimes.md), [testing](https://github.com/npora/request/blob/main/docs/testing.md), and [security](https://github.com/npora/request/blob/main/docs/security.md) |
+
+## Choosing an entry point
+
+Keep using `createClient` for plugins, authentication, streams, response metadata
+or validation. Existing imports and client settings continue to work in v2.
+For one-off JSON endpoints, the optional Lite entry uses native Fetch directly.
+
+```ts
+import { requestJSON } from '@npora/request/lite'
+
+const user = await requestJSON<{ name: string }>('/api/me', {
+  timeout: 5000,
+  maxResponseSize: 65536
+})
+```
+
+Pass a complete URL in Node. Use `method: 'POST', json: payload` for writes.
+Timeout is in milliseconds (zero disables it). The optional size limit counts
+decoded bytes. Empty success bodies return undefined. HTTP errors expose status
+and discard the body. Types are assertions, not runtime validation. There are
+no retries, plugins, base URL defaults or token refresh in Lite.
 
 ## Live playground
 

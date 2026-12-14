@@ -1,8 +1,9 @@
 {
+  "lite: JSON": 2300,
   "schema errors only": 400,
-  "root: basic": 14870,
-  "core: basic": 14865,
-  "core + retry": 16225,
+  "root: basic": 14550,
+  "core: basic": 14550,
+  "core + retry": 15950,
   "core + cache": 22075,
   "core + memory cache": 16075,
   "root: retry + cache": 23415,

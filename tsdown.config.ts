@@ -2,6 +2,9 @@ import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   entry: {
+    lite: 'src/lite.ts',
+    openapi: 'src/openapi.ts',
+    pagination: 'src/pagination.ts',
     index: 'src/index.ts',
     core: 'src/core-entry.ts',
     'schema-errors': 'src/schema-errors.ts',

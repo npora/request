@@ -124,6 +124,21 @@
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js",
       "require": "./dist/testing.cjs"
+    },
+    "./openapi": {
+      "types": "./dist/openapi.d.ts",
+      "import": "./dist/openapi.js",
+      "require": "./dist/openapi.cjs"
+    },
+    "./pagination": {
+      "types": "./dist/pagination.d.ts",
+      "import": "./dist/pagination.js",
+      "require": "./dist/pagination.cjs"
+    },
+    "./lite": {
+      "types": "./dist/lite.d.ts",
+      "import": "./dist/lite.js",
+      "require": "./dist/lite.cjs"
     }
   },
   "files": [
@@ -187,7 +202,8 @@
     "benchmark:consumer-size": "node benchmark/consumer-size.mjs",
     "benchmark:consumer-size:check": "node benchmark/check-consumer-size.mjs",
     "stress": "node --expose-gc --import tsx benchmark/stress.ts",
-    "benchmark:types": "tsc -p benchmark/tsconfig.json"
+    "benchmark:types": "tsc -p benchmark/tsconfig.json",
+    "benchmark:matrix": "node benchmark/matrix/run.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.0",

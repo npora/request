@@ -1,0 +1,67 @@
+# OpenAPI JSON client
+
+Import the generated `paths` **type** from your API project. For example,
+generate it with `openapi-typescript ./openapi.yaml -o ./api-types.d.ts`.
+Regenerate it when the API changes. No specification, generator or schema
+parser ships in your application through this entry point.
+
+```ts
+import { createOpenAPIClient } from '@npora/request/openapi'
+import type { paths } from './api-types'
+
+const api = createOpenAPIClient<paths>({ baseURL: '/api' })
+const params = { path: { id: 1001 } }
+const user = await api.get('/users/{id}', { params })
+const created = await api.post('/users', { body: { name: user.name } })
+```
+
+This example assumes a numeric user ID and a JSON user with a name.
+TypeScript checks the route, method, required parameters and JSON request
+body. The methods are `get`, `post`, `put`, `patch`, `delete`, `head` and
+`options`. Each method accepts routes that declare that operation.
+
+## Keep existing plugins
+
+Pass `{ client: existingClient }` instead of creation options to reuse the
+same interceptors, adapter and plugin instances. The underlying instance
+is available as `api.client`. For example, a Vue and React application can
+share generated types while creating separate [session clients](./workflows.md).
+
+## Options and serialization
+
+| Field | Behavior |
+| --- | --- |
+| `params.path` | Supply unencoded scalar values. The client percent-encodes each substitution. Missing values and dot segments reject before dispatch. |
+| `params.query` | Uses core query encoding, including repeated keys for arrays. Use a per-call `querySerializer` for nested values or custom styles. |
+| `params.header` | Scalar values override same-named per-call headers. |
+| `body` | Passed to core as `json`, including arrays, scalars and null. For vendor media types supply the corresponding `Content-Type` header. |
+| `schema` | Optional Standard Schema v1 validation on data methods. The schema output determines the return type. |
+| `signal`, `timeout`, `totalTimeout`, `extensions` | Passed through to core. Plugins must already be installed. |
+
+Use Fetch credentials for browser cookies. Explicit `params.cookie` is
+unsupported. For multipart, text, binary, streaming, custom status
+policies or custom OpenAPI parameter styles outside these conventions,
+use the [core client](./api.md) directly.
+
+## Inspect HTTP statuses
+
+Data methods return the declared successful JSON payload and reject
+HTTP failures. Use `api.response` to inspect a final HTTP response after
+retry and authentication hooks. For an operation declaring 200 and 404:
+
+```ts
+const response = await api.response.get('/users/{id}', { params })
+if (response.status === 404) {
+  console.log(response.data?.message)
+} else if (response.status === 200) {
+  console.log(response.data.name)
+}
+```
+
+Numeric status keys and numeric strings support narrowing. Range and
+default entries use a broad numeric status. HTTP error data can be
+undefined, including when it exceeds the error parsing limit. Transport,
+cancellation and parsing failures still reject. Bodyless responses return
+undefined data. The generated types describe the API contract and cannot
+guarantee the actual server response. Use runtime validation for untrusted
+payloads and handle unexpected statuses.

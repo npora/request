@@ -1,28 +1,28 @@
 {
   "files": {
     "dist/index.js": {
-      "bytes": 154075,
-      "gzipBytes": 52650,
+      "bytes": 145800,
+      "gzipBytes": 52900,
       "transitive": true
     },
     "dist/index.cjs": {
-      "bytes": 158575,
-      "gzipBytes": 53700,
+      "bytes": 150000,
+      "gzipBytes": 54100,
       "transitive": true
     },
     "dist/index.d.ts": {
-      "bytes": 69100,
-      "gzipBytes": 21250,
+      "bytes": 69600,
+      "gzipBytes": 21650,
       "transitive": true
     },
     "dist/index.d.cts": {
-      "bytes": 71600,
-      "gzipBytes": 21600,
+      "bytes": 71900,
+      "gzipBytes": 21900,
       "transitive": true
     },
     "dist/core.js": {
-      "bytes": 54925,
-      "gzipBytes": 18150,
+      "bytes": 49500,
+      "gzipBytes": 18300,
       "transitive": true
     },
     "dist/plugins/retry.js": {
@@ -31,8 +31,8 @@
       "transitive": true
     },
     "dist/plugins/cache.js": {
-      "bytes": 49100,
-      "gzipBytes": 14450,
+      "bytes": 46500,
+      "gzipBytes": 14600,
       "transitive": true
     },
     "dist/plugins/memory-cache.js": {
@@ -62,7 +62,7 @@
     }
   },
   "package": {
-    "bytes": 141550,
-    "unpackedBytes": 517100
+    "bytes": 149500,
+    "unpackedBytes": 524000
   }
 }

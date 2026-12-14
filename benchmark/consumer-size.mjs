@@ -9,6 +9,10 @@ import { summarizeBrowserBundle } from './browser-bundle.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const scenarios = {
+  'lite: JSON': `
+    import { requestJSON } from '@npora/request/lite'
+    export const load = () => requestJSON('https://api.example.com/users/1')
+  `,
   'schema errors only': `
     export { toFormErrors } from '@npora/request/schema-errors'
   `,

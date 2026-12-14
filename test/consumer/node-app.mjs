@@ -1,3 +1,5 @@
+import { createOpenAPIClient } from '@npora/request/openapi'
+import { paginate } from '@npora/request/pagination'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -9,6 +11,12 @@ import { retryPlugin } from '@npora/request/plugins/retry'
 let count = 0
 let retries = 0
 const server = createServer((request, response) => {
+  if (request.url.startsWith('/entries/')) {
+    const page = Number(new URL(request.url, 'http://localhost').searchParams.get('page'))
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ page }))
+    return
+  }
   if (request.url === '/count') {
     count += 1
     response.writeHead(200, {
@@ -49,6 +57,16 @@ await once(server, 'listening')
 try {
   const address = server.address()
   assert.ok(address && typeof address !== 'string')
+  const client = createClient({ baseURL: `http://127.0.0.1:${address.port}` })
+  const typed = createOpenAPIClient({ client })
+  assert.deepEqual(await typed.get('/entries/{id}', {
+    params: { path: { id: 42 }, query: { page: 5 } }
+  }), { page: 5 })
+  const pages = []
+  for await (const item of paginate(client, '/entries/42', {
+    getNextPage: ({ page }) => page < 3 ? page + 1 : null
+  })) pages.push(item.page)
+  assert.deepEqual(pages, [1, 2, 3])
   const cache = cachePlugin()
   const api = createClient({
     baseURL: `http://127.0.0.1:${address.port}`,

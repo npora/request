@@ -181,6 +181,9 @@ const require = createRequire(import.meta.url)
 const commonJSModule = require('../../dist/index.cjs')
 
 const subpathRuntimeExports = {
+  lite: ['requestJSON'],
+  openapi: ['createOpenAPIClient'],
+  pagination: ['paginate'],
   'schema-errors': ['toFormErrors'],
   core: [
     'Client',

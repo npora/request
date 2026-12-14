@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 import axios from 'axios'
 import { createClient, isRequestError } from '../../dist/core.js'
+import { authPlugin } from '../../dist/plugins/auth.js'
 
 const manifest = JSON.parse(readFileSync(new URL('package.json', import.meta.url)))
 assert.equal(axios.VERSION, manifest.dependencies.axios, 'Run npm ci in benchmark/competitors')
@@ -32,6 +33,16 @@ async function handle(request, response) {
   const body = Buffer.concat(chunks)
   response.setHeader('content-type', 'application/json')
   response.setHeader('x-migration', 'verified')
+  if (url.pathname === '/api/file') {
+    response.setHeader('content-type', 'application/octet-stream')
+    response.end(Buffer.from([0, 1, 127, 128, 255]))
+    return
+  }
+  if (url.pathname === '/api/profile' && request.headers.authorization !== 'Bearer fresh') {
+    response.statusCode = 401
+    response.end(JSON.stringify({ message: 'Expired' }))
+    return
+  }
   if (url.pathname === '/api/missing') {
     response.statusCode = 404
     response.end(JSON.stringify({ message: 'Missing user' }))
@@ -75,6 +86,74 @@ after(async () => {
 for (const adapter of ['http', 'fetch']) {
   const oldClient = () => axios.create({ baseURL, adapter, proxy: false, timeout: 3000 })
   const options = { timeout: 5000 }
+
+  test(`${adapter}: binary downloads preserve all bytes and metadata`, options, async () => {
+    const old = await oldClient().get('/file', { responseType: 'arraybuffer' })
+    const next = await npora.getResponse('/file', { responseType: 'arrayBuffer' })
+    assert.ok(next.data instanceof ArrayBuffer)
+    assert.deepEqual(Buffer.from(next.data), Buffer.from(old.data))
+    assert.deepEqual([...new Uint8Array(next.data)], [0, 1, 127, 128, 255])
+    assert.equal(next.headers.get('content-type'), old.headers['content-type'])
+  })
+
+  test(`${adapter}: request and response interceptors can be removed by id`, options, async () => {
+    const old = oldClient()
+    const next = createClient({ baseURL, totalTimeout: 3000 })
+    const observed = []
+    const addMarker = config => {
+      config.headers.set('x-migration', 'intercepted')
+      return config
+    }
+    const inspect = response => {
+      observed.push(response.status)
+      return response
+    }
+    const oldId = old.interceptors.request.use(addMarker)
+    const nextId = next.interceptors.request.use(config => addMarker({
+      ...config, headers: new Headers(config.headers)
+    }))
+    const oldObserver = old.interceptors.response.use(inspect)
+    const nextObserver = next.interceptors.response.use(inspect)
+    assert.equal((await old.get('/users')).data.marker, 'intercepted')
+    assert.equal((await next.get('/users')).marker, 'intercepted')
+    old.interceptors.request.eject(oldId)
+    next.interceptors.request.eject(nextId)
+    old.interceptors.response.eject(oldObserver)
+    next.interceptors.response.eject(nextObserver)
+    assert.equal((await old.get('/users')).data.marker, undefined)
+    assert.equal((await next.get('/users')).marker, undefined)
+    assert.deepEqual(observed, [200, 200])
+  })
+
+  test(`${adapter}: an explicit 401 recovery maps to a single auth plugin refresh`, options, async () => {
+    const old = oldClient()
+    let refreshes = 0
+    let token = 'expired'
+    const next = createClient({ baseURL, totalTimeout: 3000 }).use(authPlugin({
+      storage: { get: () => token, set: value => { token = value }, remove() {} },
+      refreshToken() { refreshes++; return 'fresh' }
+    }))
+    await assert.rejects(old.get('/profile', { headers: { Authorization: 'Bearer expired' } }),
+      error => axios.isAxiosError(error) && error.response.status === 401)
+    const expected = await old.get('/profile', { headers: { Authorization: 'Bearer fresh' } })
+    assert.deepEqual(await next.get('/profile'), expected.data)
+    assert.equal(token, 'fresh')
+    assert.deepEqual(await next.get('/profile'), expected.data)
+    assert.equal(refreshes, 1)
+  })
+
+  test(`${adapter}: parallel reads retain input order and per-request headers`, options, async () => {
+    const old = oldClient()
+    const ids = ['second', 'first', 'third']
+    const previous = await Promise.all(ids.map(id => old.get('/users', {
+      params: { id }, headers: { 'x-migration': id }
+    })))
+    const current = await Promise.all(ids.map(id => npora.get('/users', {
+      query: { id }, headers: { 'x-migration': id }
+    })))
+    assert.deepEqual(current, previous.map(response => response.data))
+    assert.deepEqual(current.map(item => item.marker), ids)
+  })
 
   test(`${adapter}: literal Link defaults survive null-prototype header maps`, options, async () => {
     const headers = Object.assign(Object.create(null), { Link: '<https://example.test/next>; rel="next"' })

@@ -22,7 +22,7 @@ export function validateRequestConfig(
   headersRequired: boolean
 ): Headers | undefined {
   validateConfigPrototype(config)
-  validateContext(config)
+  validateRecord(config.context, 'Request context', config)
   validateURL(config)
   validateMethod(config)
   validateFunctions(config)
@@ -39,21 +39,6 @@ export function validateRequestConfig(
   validateBody(config)
 
   return headers
-}
-
-function validateContext(config: RequestConfig): void {
-  const context = config.context
-
-  if (
-    context !== undefined &&
-    (
-      context === null ||
-      typeof context !== 'object' ||
-      Array.isArray(context)
-    )
-  ) {
-    throw configError('Request context must be an object', config)
-  }
 }
 
 function validateConfigPrototype(
@@ -125,11 +110,8 @@ function validateFunctions(config: RequestConfig): void {
 }
 
 function validateStructuredConfig(config: RequestConfig): void {
-  validateRecord(config.fetchOptions, 'Request fetchOptions', config)
-  validateRecord(config.extensions, 'Request extensions', config)
-
-  if (config.query !== undefined) {
-    validateRecord(config.query, 'Request query', config)
+  for (const key of ['fetchOptions', 'extensions', 'query'] as const) {
+    validateRecord(config[key], `Request ${key}`, config)
   }
 
   if (
@@ -406,34 +388,20 @@ function validateRemoveHeaders(config: RequestConfig): void {
 }
 
 function validateBody(config: RequestConfig): void {
-  let hasBody = config.body != null
-
-  if (config.json !== undefined) {
-    if (hasBody) {
-      throwBodyConflict(config)
-    }
-
-    hasBody = true
-  }
-
-  if (config.form != null) {
-    if (hasBody) {
-      throwBodyConflict(config)
-    }
-
-    hasBody = true
-  }
-
-  if (config.formData != null) {
-    if (hasBody) {
-      throwBodyConflict(config)
-    }
-
-    hasBody = true
-  }
-
-  if (!hasBody) {
+  // Preserve null as an explicit JSON payload, but not as a raw body.
+  if (config.body == null && config.json === undefined &&
+    config.form == null && config.formData == null) {
     return
+  }
+
+  const activeFields = BODY_FIELDS.filter(field =>
+    field === 'json' ? config.json !== undefined : config[field] != null
+  )
+  if (activeFields.length > 1) {
+    throw configError(
+      `Request body options are mutually exclusive: ${activeFields.join(', ')}`,
+      config
+    )
   }
 
   const method = config.method ?? 'GET'
@@ -446,21 +414,6 @@ function validateBody(config: RequestConfig): void {
       config
     )
   }
-}
-
-function throwBodyConflict(config: RequestConfig): never {
-  const activeFields = BODY_FIELDS.filter(field => {
-    const value = config[field]
-
-    return field === 'json'
-      ? value !== undefined
-      : value !== undefined && value !== null
-  })
-
-  throw configError(
-    `Request body options are mutually exclusive: ${activeFields.join(', ')}`,
-    config
-  )
 }
 
 function configError(

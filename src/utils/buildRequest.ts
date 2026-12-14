@@ -240,17 +240,19 @@ export function serializeQuery(config: RequestConfig): string {
 }
 
 function stringifyQuery(query: QueryParams): string {
+  return encodeParams(query).toString()
+}
+
+function encodeParams(values: QueryParams): URLSearchParams {
   const params = new URLSearchParams()
 
-  for (const key in query) {
-    if (
-      hasOwnProperty.call(query, key)
-    ) {
-      appendQuery(params, key, query[key])
+  for (const key in values) {
+    if (hasOwnProperty.call(values, key)) {
+      appendQuery(params, key, values[key])
     }
   }
 
-  return params.toString()
+  return params
 }
 
 function appendQuery(
@@ -258,26 +260,11 @@ function appendQuery(
   key: string,
   value: QueryParams[string]
 ): void {
-  if (value === undefined) {
-    return
-  }
-
-  if (value === null) {
-    params.append(key, '')
-    return
-  }
-
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (item !== undefined) {
-        params.append(key, item === null ? '' : String(item))
-      }
+  for (const item of Array.isArray(value) ? value : [value]) {
+    if (item !== undefined) {
+      params.append(key, item === null ? '' : String(item))
     }
-
-    return
   }
-
-  params.append(key, String(value))
 }
 
 function buildBody(
@@ -335,21 +322,7 @@ function stringifyJson(
 function buildURLSearchParams(
   form: URLSearchParams | Record<string, QueryParams[string]>
 ): URLSearchParams {
-  if (isURLSearchParams(form)) {
-    return form
-  }
-
-  const params = new URLSearchParams()
-
-  for (const key in form) {
-    if (
-      hasOwnProperty.call(form, key)
-    ) {
-      appendQuery(params, key, form[key])
-    }
-  }
-
-  return params
+  return isURLSearchParams(form) ? form : encodeParams(form)
 }
 
 function buildFormData(
@@ -458,14 +431,15 @@ function validateRequestBodySize(
     size !== undefined &&
     size > (maxSize ?? Number.POSITIVE_INFINITY)
   ) {
-    throw new RequestError(
-      `Request body exceeds maxRequestSize ${maxSize}`,
-      {
-        code: 'REQUEST_TOO_LARGE',
-        config
-      }
-    )
+    throw requestSizeError(config)
   }
+}
+
+function requestSizeError(config: RequestConfig): RequestError {
+  return new RequestError(
+    `Request body exceeds maxRequestSize ${config.maxRequestSize}`,
+    { code: 'REQUEST_TOO_LARGE', config }
+  )
 }
 
 function getRequestBodySize(body: BodyInit): number | undefined {
@@ -481,11 +455,7 @@ function getRequestBodySize(body: BodyInit): number | undefined {
     return body.size
   }
 
-  if (isArrayBuffer(body)) {
-    return body.byteLength
-  }
-
-  if (ArrayBuffer.isView(body)) {
+  if (ArrayBuffer.isView(body) || isArrayBuffer(body)) {
     return body.byteLength
   }
 
@@ -499,7 +469,7 @@ function limitStreamingRequestBody(
 ): BodyInit | undefined {
   const maxSize = config.maxRequestSize
 
-  if (!isReadableStream(body) || !Number.isFinite(maxSize)) {
+  if (!Number.isFinite(maxSize) || !isReadableStream(body)) {
     return body
   }
 
@@ -526,13 +496,7 @@ function limitStreamingRequestBody(
         size += result.value.byteLength
 
         if (size > (maxSize ?? Number.POSITIVE_INFINITY)) {
-          const error = new RequestError(
-            `Request body exceeds maxRequestSize ${maxSize}`,
-            {
-              code: 'REQUEST_TOO_LARGE',
-              config
-            }
-          )
+          const error = requestSizeError(config)
           bodyError.current = error
 
           void reader.cancel(error).catch(() => {
@@ -569,32 +533,14 @@ function limitStreamingRequestBody(
   })
 }
 
+/** Count Unicode code points without allocating a second copy of a large body. */
 function utf8ByteLength(value: string): number {
   let bytes = 0
 
   for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index)
-
-    if (code < 0x80) {
-      bytes += 1
-    } else if (code < 0x800) {
-      bytes += 2
-    } else if (
-      code >= 0xd800 &&
-      code <= 0xdbff &&
-      index + 1 < value.length
-    ) {
-      const next = value.charCodeAt(index + 1)
-
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4
-        index += 1
-      } else {
-        bytes += 3
-      }
-    } else {
-      bytes += 3
-    }
+    const code = value.codePointAt(index)!
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+    if (code >= 0x10000) index += 1
   }
 
   return bytes
