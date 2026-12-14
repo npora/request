@@ -25,11 +25,7 @@ export function trustDefaults(
     query: ownValue(defaults, 'query'),
     searchParams: ownValue(defaults, 'searchParams'),
     extensions: ownValue(defaults, 'extensions'),
-    hasBodyConfig:
-      hasOwnProperty.call(defaults, 'body') ||
-      hasOwnProperty.call(defaults, 'json') ||
-      hasOwnProperty.call(defaults, 'form') ||
-      hasOwnProperty.call(defaults, 'formData')
+    hasBodyConfig: hasBodyConfig(defaults)
   })
 
   return defaults
@@ -41,11 +37,22 @@ export function getTrustedDefaults(
   return snapshots.get(defaults)
 }
 
-function ownValue<
+export function ownValue<
   T extends object,
   K extends keyof T
 >(value: T, key: K): T[K] | undefined {
   return hasOwnProperty.call(value, key)
     ? value[key]
     : undefined
+}
+
+export function hasBodyConfig(
+  config: Partial<RequestConfig>
+): boolean {
+  return (
+    hasOwnProperty.call(config, 'body') ||
+    hasOwnProperty.call(config, 'json') ||
+    hasOwnProperty.call(config, 'form') ||
+    hasOwnProperty.call(config, 'formData')
+  )
 }

@@ -35,12 +35,14 @@ share generated types while creating separate [session clients](./workflows.md).
 | Field | Behavior |
 | --- | --- |
 | `params.path` | Supply unencoded scalar values. The client percent-encodes each substitution. Missing values and dot segments reject before dispatch. |
-| `params.query` | Uses core query encoding, including repeated keys for arrays. Use a per-call `querySerializer` for nested values or custom styles. |
+| `params.query` | Uses core query encoding, including repeated keys for arrays. For nested values or custom styles, set `querySerializer` on the client or the call. A per-call serializer overrides the default. Explicit `undefined` restores standard encoding for that call. |
 | `params.header` | Scalar values override same-named per-call headers. |
 | `body` | Passed to core as `json`, including arrays, scalars and null. For vendor media types supply the corresponding `Content-Type` header. |
 | `schema` | Optional Standard Schema v1 validation on data methods. The schema output determines the return type. |
 | `signal`, `timeout`, `totalTimeout`, `extensions` | Passed through to core. Plugins must already be installed. |
 
+Invalid headers and malformed path parameters reject with `CONFIG_ERROR`
+before dispatch. Native encoding and header errors are available as `cause`.
 Use Fetch credentials for browser cookies. Explicit `params.cookie` is
 unsupported. For multipart, text, binary, streaming, custom status
 policies or custom OpenAPI parameter styles outside these conventions,

@@ -28,6 +28,10 @@ has zero runtime dependencies.
 | Develop or deploy the website | [Online site and Cloudflare guide](https://github.com/npora/online/tree/main/request) |
 | Move an existing Axios client | [Axios migration guide](https://github.com/npora/request/blob/main/docs/axios-migration.md) |
 | Infer paths, parameters and responses | [OpenAPI JSON client](https://github.com/npora/request/blob/main/docs/openapi.md) |
+| Cancel work on unmount | [Request scopes, Vue and React](https://github.com/npora/request/blob/main/docs/frameworks.md) |
+| Prioritize queued work or wait for connectivity | [Scheduling](https://github.com/npora/request/blob/main/docs/scheduling.md) |
+| Inspect latency, retries and cache hits | [Diagnostics](https://github.com/npora/request/blob/main/docs/diagnostics.md) |
+| Resume files after interruption | [Upload and download protocols](https://github.com/npora/request/blob/main/docs/resumable.md) |
 | Load pages on demand | [Async pagination](https://github.com/npora/request/blob/main/docs/pagination.md) |
 | Consume SSE or NDJSON | [Streaming responses](#streaming-responses) |
 | Run a complete session workflow | [Session example](https://github.com/npora/request/blob/main/docs/workflows.md#build-a-session-client) |

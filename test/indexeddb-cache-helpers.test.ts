@@ -160,3 +160,14 @@ describe('IndexedDB option validation', () => {
     }
   })
 })
+
+it('shares a failed open only until it settles and retries on the next read', async () => {
+  let attempts = 0
+  const store = new IndexedDBCacheStore({
+    open() { throw new Error('unavailable ' + ++attempts) }
+  } as unknown as IDBFactory)
+  await Promise.all(['a', 'b'].map(key =>
+    expect(store.get(key)).rejects.toThrow('unavailable 1')
+  ))
+  await expect(store.get('c')).rejects.toThrow('unavailable 2')
+})

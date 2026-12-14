@@ -293,6 +293,9 @@ describe('downloadPlugin XMLHttpRequest fallback', () => {
 
   it('should automatically fall back when Fetch streams are unavailable', async () => {
     const fetchMock = vi.fn()
+    // Initialize Node's lazy Fetch brand checks with the real stream constructor.
+    // Otherwise the first test to load Undici can affect every later Blob read.
+    await new Response(new Blob([])).arrayBuffer()
     const NativeReadableStream = globalThis.ReadableStream
 
     scenario = xhr => {

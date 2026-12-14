@@ -77,6 +77,12 @@ and TypeScript declarations.
 | --- | --- |
 | `.` | Core client, types, errors, and established plugin exports |
 | `./core` | Core client, types, errors, and Fetch adapter |
+| `./diagnostics` | [Per-request timing and outcome](diagnostics.md) |
+| `./offline` | [Wait for connectivity before safe reads](scheduling.md) |
+| `./scope` | [Group cancellation](frameworks.md) |
+| `./vue` | [Vue effect scopes](frameworks.md) |
+| `./react` | [React component lifetimes](frameworks.md) |
+| `./resumable` | [Checkpointed transfers](resumable.md) |
 | `./lite` | [requestJSON](../README.md#choosing-an-entry-point) for one-off JSON Fetch calls |
 | `./openapi` | [Typed OpenAPI client](openapi.md) for generated paths |
 | `./pagination` | [Async pagination](pagination.md) with cancellation and cycle detection |
@@ -989,6 +995,12 @@ exactly once per request.
 
 ## Plugin Lifecycle
 
+Each interceptor ID belongs to its registering manager. Inside a plugin,
+`context.interceptors.request.eject(id)` removes only request interceptors
+registered through that plugin. An unknown ID or an ID owned by the application
+or another plugin has no effect. The same rule applies to response and error
+interceptors. Disposing a hook manually before uninstalling the plugin is safe.
+
 ```ts
 const metricsPlugin: Plugin = {
   name: 'metrics',
@@ -1256,7 +1268,10 @@ const request = createClient().use(concurrency)
 ```
 
 The plugin admits at most `maxConcurrent` logical requests for each isolation
-key. Additional requests wait in FIFO order up to `maxQueue`; a full queue or
+key. Pending requests are FIFO by default. Set `extensions.concurrency.priority`
+to `'high'`, `'normal'` or `'low'` to order waiting requests within that key.
+See [queue priorities and offline recovery](./scheduling.md).
+A full queue (`maxQueue`) or
 an expired `queueTimeout` rejects before adapter I/O with
 `RequestError.code === 'CONCURRENCY_LIMIT'`. A logical request keeps its permit
 across retry attempts and retry delays, then releases it after the final
@@ -1313,8 +1328,9 @@ const request = createClient().use(limiter)
 The plugin enforces a strict rolling-window limit for each isolation key.
 Unlike `concurrencyPlugin`, it limits transport attempts over time rather than
 simultaneously active logical requests. Retry attempts consume permits, while
-cache hits that skip transport do not. Waiting attempts remain FIFO and
-abortable. Queue overflow or timeout rejects before transport with
+cache hits that skip transport do not. Set `extensions.rateLimit.priority` to
+`'high'`, `'normal'` or `'low'`. Waiting attempts remain FIFO within each
+priority and abortable. Queue overflow or timeout rejects before transport with
 `RequestError.code === 'RATE_LIMIT'`.
 
 Keys use the resolved request origin by default. Relative URLs without an
@@ -1335,7 +1351,7 @@ await request.get('/inventory', {
 `limiter.getState(key)` returns the remaining permits, queued count, and next
 rolling reset timestamp. HTTP 429 responses with a valid standard
 `Retry-After` header install a shared cooldown for that key. New requests and
-retry attempts join the same abortable FIFO queue until the cooldown expires,
+retry attempts join the same abortable priority queue until the cooldown expires,
 then resume under the rolling-window limit. Later cooldowns extend an earlier
 one, while `maxRetryAfter` bounds server-controlled delay. Set
 `sharedRetryAfter: false` globally or for the response-producing request to

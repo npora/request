@@ -1,3 +1,4 @@
+import { requestJSON } from '@npora/request/lite'
 import { createOpenAPIClient } from '@npora/request/openapi'
 import { paginate } from '@npora/request/pagination'
 
@@ -87,3 +88,27 @@ scoped.get('/scoped', { params: { query: { locale: 'en', limit: 5 } } })
 scoped.get('/scoped', { params: { query: { limit: 5 } } })
 // @ts-expect-error the operation overrides the inherited limit type
 scoped.get('/scoped', { params: { query: { locale: 'en', limit: '5' } } })
+
+const filtered = createOpenAPIClient<{
+  '/results': {
+    get: {
+      parameters: { query: { filter: { enabled: boolean } } }
+      responses: { 200: Json<{ count: number }> }
+    }
+  }
+}>({ querySerializer: query => 'filter=' + encodeURIComponent(JSON.stringify(query.filter)) })
+const filters = { query: { filter: { enabled: true } } }
+const counts: Promise<{ count: number }> = filtered.get('/results', { params: filters })
+void counts
+filtered.response.get('/results', { params: filters, querySerializer: () => 'enabled=1' })
+// @ts-expect-error serializers must return query strings
+filtered.get('/results', { params: filters, querySerializer: () => 1 })
+// @ts-expect-error a custom serializer does not relax the operation type
+filtered.get('/results', { params: { query: { filter: { enabled: 1 } } } })
+// @ts-expect-error mapping page values requires a callable projection
+paginate<Page, string, string[]>(api.client, '/users', { getItems: 42, getNextPage: page => page.next })
+
+const liteResult: Promise<number | undefined> = requestJSON<number>('/result', { method: 'GET' })
+void liteResult
+// @ts-expect-error Lite only accepts supported JSON methods
+requestJSON('/result', { method: 'PUTT' })

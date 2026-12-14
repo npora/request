@@ -69,7 +69,6 @@ Pagination clears inherited request bodies and rejects HTTP failures by
 default, even if the shared client accepts them. Set `request.validateStatus`
 or `request.throwHttpErrors` on the loop to accept another status policy.
 
-Each GET clears any inherited request body and rejects HTTP failures by
-default, even when the shared client accepts them. Override the status
-policy explicitly with `request.validateStatus` or `request.throwHttpErrors`
-only if the callback can handle those responses.
+On the first pull, invalid pagination options reject with `CONFIG_ERROR`
+before dispatch. Supply distinct nonempty string keys, positive integer
+limits, a callable `getNextPage`, and a function if specifying `getItems`.

@@ -114,3 +114,15 @@ describe('paginate', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+it.each([
+  null, { getItems: 42 }, { getItems: null }, { getItems: false },
+  { pageParam: 1 }, { pageSizeParam: ['x'] }, { pageParam: 'size', pageSizeParam: 'size' },
+  { pageSize: 0 }, { initialPage: Infinity }, { getNextPage: null }
+])('rejects invalid iteration options before the first request (%j)', async options => {
+  const fetch = vi.fn(async () => Response.json({}))
+  const pages = paginate(createClient({ fetch }), '/list',
+    options === null ? null as never : { getNextPage: () => null, ...options } as never)
+  await expect(pages.next()).rejects.toMatchObject({ code: 'CONFIG_ERROR' })
+  expect(fetch).not.toHaveBeenCalled()
+})

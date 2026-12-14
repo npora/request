@@ -181,6 +181,12 @@ const require = createRequire(import.meta.url)
 const commonJSModule = require('../../dist/index.cjs')
 
 const subpathRuntimeExports = {
+  diagnostics: ['diagnosticsPlugin'],
+  scope: ['createRequestScope'],
+  react: ['createReactUseRequestScope'],
+  vue: ['createVueUseRequestScope'],
+  offline: ['offlinePlugin'],
+  resumable: ['uploadResumable', 'downloadResumable'],
   lite: ['requestJSON'],
   openapi: ['createOpenAPIClient'],
   pagination: ['paginate'],

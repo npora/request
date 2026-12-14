@@ -40,6 +40,7 @@ export async function* paginate<Page, Token extends Cursor = number, Result = Pa
   options: PaginationOptions<Page, Token, Result> &
     ([Page] extends [Result] ? unknown : { getItems: (page: Page, index: number) => Result })
 ): AsyncGenerator<Result, void, unknown> {
+  if (!options) invalid('Missing pagination options')
   const {
     initialPage = 1, pageParam = 'page', pageSize, pageSizeParam = 'pageSize',
     maxPages = 1000, signal, request, getNextPage, getItems
@@ -47,8 +48,9 @@ export async function* paginate<Page, Token extends Cursor = number, Result = Pa
 
   if (!positiveInteger(maxPages) ||
       (pageSize !== undefined && !positiveInteger(pageSize)) ||
-      !pageParam || !pageSizeParam || pageParam === pageSizeParam ||
-      typeof getNextPage !== 'function') {
+      typeof pageParam !== 'string' || !pageParam ||
+      typeof pageSizeParam !== 'string' || !pageSizeParam || pageParam === pageSizeParam ||
+      typeof getNextPage !== 'function' || (getItems !== undefined && typeof getItems !== 'function')) {
     invalid('Invalid pagination options')
   }
 

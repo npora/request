@@ -2,7 +2,7 @@ import type { RequestConfig } from '../types'
 import { hasOwnProperty } from '../utils/hasOwnProperty'
 import { isURLSearchParams } from '../utils/isURLSearchParams'
 import { isHeaders } from '../utils/isHeaders'
-import { getTrustedDefaults } from './trustedDefaults'
+import { getTrustedDefaults, hasBodyConfig, ownValue } from './trustedDefaults'
 
 /**
  * Request configuration merger.
@@ -351,17 +351,6 @@ function mergeExtensions(
   return result
 }
 
-function hasBodyConfig(
-  config: Partial<RequestConfig>
-): boolean {
-  return (
-    hasOwnProperty.call(config, 'body') ||
-    hasOwnProperty.call(config, 'json') ||
-    hasOwnProperty.call(config, 'form') ||
-    hasOwnProperty.call(config, 'formData')
-  )
-}
-
 function hasBodyValue(
   config: Partial<RequestConfig>
 ): boolean {
@@ -392,15 +381,6 @@ function isPlainObject(
 
 function isRecordObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function ownValue<
-  T extends object,
-  K extends keyof T
->(value: T, key: K): T[K] | undefined {
-  return hasOwnProperty.call(value, key)
-    ? value[key]
-    : undefined
 }
 
 function setHeader(

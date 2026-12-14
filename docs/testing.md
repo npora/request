@@ -24,10 +24,10 @@ Coverage thresholds are:
 
 | Metric | Minimum |
 | --- | ---: |
-| Statements | 85% |
-| Branches | 80% |
-| Functions | 90% |
-| Lines | 85% |
+| Statements | 94% |
+| Branches | 90% |
+| Functions | 95% |
+| Lines | 95% |
 
 IndexedDB record validation, schema classification, byte accounting, and option
 validation have Node boundary tests and count toward these thresholds. Database

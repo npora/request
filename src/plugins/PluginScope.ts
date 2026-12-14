@@ -120,8 +120,7 @@ function createScopedInterceptor<T>(
     },
 
     eject(id: number): void {
-      manager.eject(id)
-      ids.delete(id)
+      if (ids.delete(id)) manager.eject(id)
     }
   }
 }
@@ -131,69 +130,24 @@ function createScopedHooks(
   pluginPriority: number,
   cleanups: PluginCleanup[]
 ): PluginHookManager {
-  return {
-    onRequest(hook, options) {
-      return trackHook(
-        hooks.onRequest(hook, withPriority(options, pluginPriority)),
-        cleanups
-      )
-    },
-
-    onTransport(hook, options) {
-      return trackHook(
-        hooks.onTransport(hook, withPriority(options, pluginPriority)),
-        cleanups
-      )
-    },
-
-    onResponse(hook, options) {
-      return trackHook(
-        hooks.onResponse(hook, withPriority(options, pluginPriority)),
-        cleanups
-      )
-    },
-
-    onError(hook, options) {
-      return trackHook(
-        hooks.onError(hook, withPriority(options, pluginPriority)),
-        cleanups
-      )
-    },
-
-    onSettled(hook, options) {
-      return trackHook(
-        hooks.onSettled(hook, withPriority(options, pluginPriority)),
-        cleanups
-      )
-    },
-
-    onRetry(hook, options) {
-      return trackHook(
-        hooks.onRetry(hook, withPriority(options, pluginPriority)),
-        cleanups
-      )
+  function scoped<T>(register: (hook: T, options: HookOptions) => HookDisposer) {
+    return (hook: T, options?: HookOptions) => {
+      const dispose = once(register.call(hooks, hook, {
+        ...options,
+        priority: options?.priority ?? pluginPriority
+      }))
+      cleanups.push(dispose)
+      return dispose
     }
   }
-}
 
-function trackHook(
-  dispose: HookDisposer,
-  cleanups: PluginCleanup[]
-): HookDisposer {
-  const trackedDispose = once(dispose)
-
-  cleanups.push(trackedDispose)
-
-  return trackedDispose
-}
-
-function withPriority(
-  options: HookOptions | undefined,
-  pluginPriority: number
-): HookOptions {
   return {
-    ...options,
-    priority: options?.priority ?? pluginPriority
+    onRequest: scoped(hooks.onRequest),
+    onTransport: scoped(hooks.onTransport),
+    onResponse: scoped(hooks.onResponse),
+    onError: scoped(hooks.onError),
+    onSettled: scoped(hooks.onSettled),
+    onRetry: scoped(hooks.onRetry)
   }
 }
 
