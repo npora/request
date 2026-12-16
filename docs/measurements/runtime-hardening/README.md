@@ -1,5 +1,9 @@
 # Runtime hardening candidate and comparison
 
+Start with the [edge cases](edge-cases.json), [stress run](stress.json) and [streaming
+report](streaming.json). See [runtime support](../../runtimes.md) for the current test
+environments.
+
 Measured on 2026-10-22 with Node.js 24.18.0, macOS arm64. This is an
 **unreleased working-tree candidate based on 1.20.2**, with a minor Changeset.
 The manifest still says 1.20.2; reports mark the worktree dirty and identify

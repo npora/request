@@ -1,5 +1,13 @@
 # Performance Benchmarks
 
+For a new comparison, start with the [HTTP matrix](../benchmark/matrix/README.md).
+It records the packed build, installed client versions and individual rounds.
+Use [consumer bundle measurements](package-size.md) to compare application
+download sizes separately. Run commands from the repository root after
+`pnpm install --frozen-lockfile`.
+
+## Earlier measurements
+
 The [configuration merger snapshot](measurements/config-merger/README.md)
 records the subsequent internal bundle reduction and passing regression budgets.
 It does not include a new competitor timing comparison.
@@ -15,6 +23,8 @@ comparison for GET responses containing a 64 KiB string payload. It records the
 actual JSON response byte size and verifies every returned value and server
 request count. This complements the ordinary small-response comparison and the
 single-run adverse-body diagnostics.
+
+## Core benchmark
 
 The core benchmark measures request-library overhead without network latency.
 It uses a minimal stateless adapter, a warm-up phase and the same workload for

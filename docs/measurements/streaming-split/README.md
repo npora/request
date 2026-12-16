@@ -1,5 +1,9 @@
 # Streaming parser split investigation
 
+Review the [baseline](baseline.json) and [candidate](candidate.json) together. This experiment
+covers the parser alone. The [later split experiment](../1.20.0-streaming-split/README.md)
+includes reconnection too.
+
 Decision: retain synchronous module loading in the shipped implementation.
 Moving SSE/NDJSON parsers behind a dynamic import does not provide enough initial
 bundle savings in this experiment to justify its total cost and extra module-load

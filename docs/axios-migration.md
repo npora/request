@@ -4,6 +4,17 @@ Migrate one API module first, keeping its application-facing return type stable.
 Npora Request uses Fetch values and its own request contract; it does not accept
 Axios configuration unchanged. Node.js 22 or newer is required.
 
+Install the 2.x client alongside Axios in your application:
+
+```sh
+npm install @npora/request@^2
+```
+
+Keep the existing Axios wrapper until the replacement passes the same tests.
+Use a local fixture for writes so that comparing the two clients cannot
+create the same record twice. The examples below assume a browser origin
+for `/api`. In Node.js, set an absolute `baseURL` on both clients.
+
 ## First request
 
 An Axios data-returning wrapper might look like this:

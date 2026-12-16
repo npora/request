@@ -55,6 +55,19 @@ cancellation as a generic service failure. `error.status` is optional;
 `SCHEMA_ERROR`, for example, can carry status 200 because the server response
 succeeded but failed validation.
 
+## Check which API produced the failure
+
+The core client can retain an HTTP response and parsed error data.
+[`requestJSON`](api.md#requestjson) and [resumable transfers](resumable.md)
+report an HTTP status without parsing an error body. The
+[OpenAPI response methods](openapi.md#inspect-http-statuses) return a final
+HTTP error response when one is available. Inspect its status even when
+the promise resolves.
+
+A caller-supplied `AbortSignal.timeout(ms)` normally produces `ABORT_ERROR`.
+Use the client's own `timeout` or `totalTimeout` for `TIMEOUT_ERROR`.
+Aborting with a library `RequestError` as the reason preserves that error.
+
 ## Decide what to do
 
 | Code | Meaning and application action |

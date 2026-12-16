@@ -22,3 +22,20 @@ URL, headers, body or error message. The event reflects the final error after as
 as UNKNOWN. Failures before the pipeline starts produce no event. A detached
 observer must bound its own queues. Neither a rejection nor a slow callback
 promise changes the request result.
+
+## Read a RequestDiagnostic
+
+| Field | Interpretation |
+| --- | --- |
+| `method` | Configured HTTP method, defaulting to GET. |
+| `durationMs` | Nonnegative elapsed pipeline time in milliseconds. |
+| `retries` | Retry decisions. A value of zero covers the original attempt. |
+| `cacheHit` | The pipeline marked this request as a cache hit. |
+| `background` | Work dispatched in the background, such as a cache refresh. |
+| `rateLimitWaitMs` | Accumulated time waiting for rate-limit admission. |
+| `status` | Optional HTTP status from a recognized request error or the response. |
+| `errorCode` | Final request error code, `UNKNOWN` for an unclassified failure, or undefined on success. |
+
+When migrating to 2.1, compare the event with the result after error mapping.
+A recovered request can succeed after failed attempts. Count final failures
+with `errorCode` and track retry pressure separately with `retries`.

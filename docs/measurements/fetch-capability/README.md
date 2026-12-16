@@ -1,5 +1,9 @@
 # Fetch capability reliability patch
 
+Inspect the [package size](package-size.json) and [consumer size](consumer.json) separately.
+Use the [small](comparison.json) and [large](large-comparison.json) HTTP reports for timing
+comparisons.
+
 Measured on 2026-10-28 on Node.js 24.18.0, Apple M3/macOS arm64. This snapshot
 records the working-tree patch based on released 1.21.0 before patch publication.
 Build reports retain that manifest version and mark the worktree dirty. Use

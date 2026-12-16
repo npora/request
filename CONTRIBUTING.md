@@ -29,6 +29,7 @@ Requirements:
 ```sh
 pnpm install --frozen-lockfile
 pnpm typecheck
+node test/docs.mjs
 pnpm test
 ```
 
@@ -54,12 +55,14 @@ pnpm changeset
 ```
 
 Use an empty changeset only for changes that do not affect the published
-package.
+package. A README correction that must reach npm needs a patch changeset.
+See the [release workflow](.changeset/README.md).
 
 ## Before opening a pull request
 
 ```sh
 pnpm typecheck
+node test/docs.mjs
 pnpm test:coverage
 pnpm test:examples
 pnpm benchmark:types

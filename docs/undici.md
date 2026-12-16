@@ -159,3 +159,16 @@ the network request without invoking the source's cancellation hook promptly.
 Cancellation of the HTTP request is not proof that arbitrary producer work has
 stopped. The local HTTPS suite covers a signal-aware producer and subsequent
 connection-pool reuse.
+
+## Check which calls use the dispatcher
+
+Calls through the configured core client use the injected Fetch function
+when handled by the Fetch adapter. A child created with `extend()` inherits
+the function unless overridden. The [OpenAPI wrapper](openapi.md) can reuse
+the same client with `{ client: api }`. [Pagination](pagination.md) uses
+the client passed as its first argument.
+
+The [lite JSON helper](api.md#requestjson) and [resumable transfers](resumable.md)
+call global Fetch directly. A dispatcher injected into one core client has
+no effect on those calls. Check this distinction before moving a request
+that depends on a proxy, private DNS or client certificate.

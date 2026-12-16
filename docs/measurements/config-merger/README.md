@@ -1,5 +1,9 @@
 # Configuration merger bundle reduction
 
+Compare the same entry in the [baseline](baseline.json) and [candidate](consumer.json). The
+[request](request.json) and [streaming](streaming.json) timings cover separate
+workloads.
+
 Measured on 2026-10-29 with Node.js 24.18.0, macOS arm64, esbuild 0.28.2,
 ES2020 browser ESM and gzip level 9. The baseline is clean released 1.21.3 at
 `1a86ff8d3b5968f9ef74d5f04911166fca10d9d5`. The candidate was measured before

@@ -1,5 +1,10 @@
 # Version 1.19.3 measurement snapshot
 
+Review the [HTTP rounds](http-comparison.json), [browser comparison](browser-comparison.json)
+and [consumer sizes](consumer.json) separately. Use the [current
+matrix](../../../benchmark/matrix/README.md) for a fresh
+comparison.
+
 Measured at `2026-10-20T03:07:18.574Z` from clean commit `3e84b55bf6c3ffa1f7cdc5323e622c3b85ec28ed`.
 Runtime: v24.18.0, darwin arm64, Apple M3 (8 logical CPUs).
 

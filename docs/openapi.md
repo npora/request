@@ -75,3 +75,25 @@ Operation parameters override path-level parameters of the same name and
 location. An omitted body clears inherited request bodies. The JSON client
 uses the standard HTTP success policy even when the underlying client has
 custom status defaults.
+
+## Reuse an existing client during migration
+
+```ts
+import { createClient } from '@npora/request/core'
+import { createOpenAPIClient } from '@npora/request/openapi'
+import type { paths } from './api-types'
+
+const core = createClient({ baseURL: '/api', timeout: 5000 })
+const typed = createOpenAPIClient<paths>({ client: core })
+const controller = new AbortController()
+const user = await typed.get('/users/{id}', {
+  params: { path: { id: 1001 } },
+  signal: controller.signal
+})
+```
+
+Migrate one read operation at a time. Verify the generated route, encoded URL
+and returned data against your existing client. To handle an expected 404
+explicitly, use `typed.response.get`. Reserve `schema` for data methods.
+A query string or fragment embedded in the route is invalid. Put filters
+in `params.query` and pass path values as strings, finite numbers or booleans.

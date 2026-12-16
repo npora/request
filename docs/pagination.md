@@ -72,3 +72,23 @@ or `request.throwHttpErrors` on the loop to accept another status policy.
 On the first pull, invalid pagination options reject with `CONFIG_ERROR`
 before dispatch. Supply distinct nonempty string keys, positive integer
 limits, a callable `getNextPage`, and a function if specifying `getItems`.
+
+## Keep account and view cancellation together
+
+A loop signal overrides a client-default signal. Compose them before
+starting iteration when both lifetimes matter.
+
+```ts
+const signal = AbortSignal.any([accountSignal, viewSignal])
+for await (const page of paginate<Page>(api, '/users', {
+  signal,
+  getNextPage: page => page.nextPage
+})) {
+  render(page.rows)
+}
+```
+
+The iterator calls `getNextPage` only when the consumer asks for another
+page below the limit. An empty row array alone does not stop iteration.
+Setting `initialPage: null` suppresses a cursor inherited from the client's
+query defaults. The tokens `1` and `'1'` share the same cycle-detection key.

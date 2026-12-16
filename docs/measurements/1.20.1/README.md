@@ -1,5 +1,9 @@
 # 1.20.1 consumer bundle measurement
 
+Read the [original consumer report](consumer.json) for the per-entry costs. To measure a
+different release, use the [package size guide](../../package-size.md) and save a separate
+report.
+
 Measured on 2026-10-22 from clean commit
 `6494ac4c1a67c4d9db6c3f10710addc4379dff50`, after rebuilding the distribution.
 The report records version 1.20.1, Node.js 24.18.0, macOS arm64, esbuild

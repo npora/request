@@ -4,6 +4,21 @@ Start with `createClient()` and add only the behavior an API needs. Regular
 methods return parsed data. Use a `*Response()` method when status, headers, or
 the native `Response` matter. Node.js 22 or newer is required.
 
+## Choose the call path
+
+| Task | Start with | Check before rollout |
+| --- | --- | --- |
+| One public JSON request | [Lite](api.md#requestjson) | Empty results and HTTP status handling |
+| Existing authenticated API | [Core client](api.md#createclient) | Logout cancellation and separate refresh requests |
+| Generated JSON contract | [OpenAPI](openapi.md) | Required parameters, status handling and schema output |
+| Paginated view | [Pagination](pagination.md) | Final cursor, page limit and cancellation on navigation |
+| Slow or disconnected network | [Admission queues](scheduling.md) | Queue limits, total deadline and account transitions |
+| Large file with server checkpoints | [Resumable transfers](resumable.md) | Durable offsets and representation changes |
+| Final outcome metrics | [Diagnostics](diagnostics.md) | Distinguish recovered responses from failed attempts |
+
+For a version upgrade, follow the [2.x migration checklist](migration.md)
+before changing production writes.
+
 ## Build a session client
 
 Run the [complete session example](../examples/session.ts) without credentials,
