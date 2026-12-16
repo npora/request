@@ -1,0 +1,45 @@
+name: Dependency audit
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - benchmark/matrix/package.json
+      - benchmark/matrix/package-lock.json
+      - .github/workflows/dependency-audit.yml
+  pull_request:
+    paths:
+      - benchmark/matrix/package.json
+      - benchmark/matrix/package-lock.json
+      - .github/workflows/dependency-audit.yml
+  schedule:
+    - cron: '41 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Audit benchmark/matrix
+        working-directory: benchmark/matrix
+        run: npm audit --audit-level high --ignore-scripts
+      # Existing CI audits these lockfiles on pushes and pull requests.
+      - name: Audit benchmark/competitors
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        working-directory: benchmark/competitors
+        run: npm audit --audit-level high --ignore-scripts
+      - name: Audit test/edge
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        working-directory: test/edge
+        run: npm audit --audit-level high --ignore-scripts
