@@ -26,6 +26,11 @@ try {
     '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
     '--cache', join(directory, 'npm-cache')
   ], directory)
+  assert.ok(
+    readFileSync(join(directory, 'node_modules', '@npora', 'request', 'README.md'))
+      .equals(readFileSync(join(root, 'README.md'))),
+    'Packed README must match the release source'
+  )
   writeFileSync(
     join(directory, 'app.mjs'),
     readFileSync(new URL('./node-app.mjs', import.meta.url))

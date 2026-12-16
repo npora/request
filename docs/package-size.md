@@ -20,7 +20,9 @@ all JavaScript, consumer-bundle, tarball and other declaration budgets stay
 unchanged. Public API and installed-consumer checks still apply. This is a
 measured tooling layout cost, not a runtime feature or a reason to publish alone.
 
-Build and verify the current package:
+Build and verify the current checkout from the repository root. The
+[package budget](../test/package/size-budget.json) defines the enforced
+limits. Finish any browser test run first because it rebuilds `dist`.
 
 ```sh
 pnpm build

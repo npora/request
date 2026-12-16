@@ -11,9 +11,17 @@ Only the current tab is accessed after a click. No persistence or telemetry.
 The extension does not inspect cookies, URLs, bodies or headers and does not
 distinguish Npora calls from other libraries. Remove it in chrome://extensions.
 
+## Check a request
+
+Open the [online playground](https://request.npora.live/playground/) and
+run a scenario using synthetic data. Click the extension icon in the same
+tab, then compare the displayed count and timing with the Network panel.
+If the list is empty, run the request again in the main frame and reopen
+the popup. The extension reads completed entries already in the timing buffer.
+
 ## Browser acceptance
 
-From the Request repository root, install the locked development dependencies
+From the Request repository root, run `pnpm install --frozen-lockfile`
 and run `pnpm exec playwright install chromium`, then:
 
 ```sh

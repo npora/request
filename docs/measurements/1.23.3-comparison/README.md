@@ -1,5 +1,9 @@
 # Stable-client comparison, 2026-11-20
 
+The raw reports separate [small responses](http.json), [large JSON](large.json) and [bundle
+sizes](size.json). Follow the [HTTP matrix guide](../../../benchmark/matrix/README.md) to
+compare a new build.
+
 The measured source is the clean 1.23.3 release commit recorded in each report.
 This is a dated snapshot, not a continuously updated leaderboard. Stable npm
 `latest` metadata was checked on 2026-11-20: Npora 1.23.3, Axios 1.21.1,

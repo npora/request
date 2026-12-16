@@ -4,11 +4,13 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.x | Yes |
+| 2.x | Yes |
+| 1.x | No |
 | 0.x | No |
 
-Security fixes are released for the latest 1.x version. Upgrade to the newest
-patch before reporting an issue that may already be fixed.
+Security fixes are released for the latest 2.x version. If you use 1.x,
+follow the [2.x migration guide](docs/migration.md). Check whether the
+latest release already fixes the issue before reporting it.
 
 ## Reporting a vulnerability
 

@@ -51,6 +51,20 @@ A fresh GET requires 200, a strong quoted ETag, Content-Length and an uncompress
 
 For an incomplete checkpoint, the helper sends `Range: bytes=<offset>-` and `If-Range` with the previous ETag. It accepts only 206 with the same strong ETag, a matching Content-Range through the last byte and matching Content-Length when present. An ignored range, changed version or unexpected encoding fails before any bytes are appended. Stop using the old checkpoint and explicitly start a fresh download into an empty store if the version changes. Validate the completed file before making it visible. The returned checkpoint has `offset === total` and must not be submitted as an incomplete checkpoint.
 
+## Checkpoint boundaries
+
+`DownloadCheckpoint` has three readonly fields. `etag` is the strong quoted
+tag including its quotes, `offset` is the next byte to write, and `total`
+is the full representation length in bytes. Both counts must be nonnegative
+safe integers. Only pass a saved checkpoint when `offset < total`. Even a
+saved zero offset starts a range request. Omit the checkpoint for a fresh GET.
+The helpers discard caller-supplied `Range` and `If-Range` headers.
+
+An upload requires a positive safe integer `chunkSize`. When HEAD already
+reports the full length, the helper returns that length without issuing
+PATCH or calling `onCommit`. A zero-length download can similarly complete
+without a `write` callback. Record completion from the returned promise.
+
 ## Failure handling
 
 - `CONFIG_ERROR` indicates invalid local transfer parameters.

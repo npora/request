@@ -438,6 +438,17 @@ may reject it. A custom Fetch implementation that returns `Response.error()`
 continues to fail with `HTTP_ERROR` rather than being misclassified as a parser
 failure.
 
+## Options owned by separate entrypoints
+
+| API | Where to supply options |
+| --- | --- |
+| [Lightweight JSON](api.md#requestjson) | Pass `JSONOptions` directly to `requestJSON`. It uses global Fetch and accepts a single timeout. |
+| [Pagination](pagination.md) | Set the loop signal and token options at the top level. Use `request` for per-page core settings. |
+| [OpenAPI](openapi.md) | Supply route parameters in `params` and the JSON payload in `body`. |
+| [Offline queue](scheduling.md) | Set connectivity, capacity and timeout on `offlinePlugin()` when installing it. |
+| [Diagnostics](diagnostics.md) | Supply the observer to `diagnosticsPlugin()`. |
+| [Resumable transfers](resumable.md) | Supply the signal and transfer callbacks directly to the upload or download helper. |
+
 ## Extension options
 
 An extension has an effect only after its corresponding plugin is installed.
@@ -736,7 +747,7 @@ default.
 Requires `openTelemetryMetricsPlugin()`.
 
 The plugin-level `semconv` option accepts `npora`, `stable`, or `both` and
-defaults to `npora` in 1.x. It cannot be changed per request because instrument
+defaults to `npora`. It cannot be changed per request because instrument
 registration belongs to the meter/plugin lifecycle.
 
 | Field | Default | Purpose |

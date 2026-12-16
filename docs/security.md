@@ -177,11 +177,15 @@ controls belong at the application boundary.
 
 ## Verification
 
-Security regressions run with:
+Run the local regression suite from the repository root after
+`pnpm install --frozen-lockfile`. The dependency and signature audits need
+registry access. The malware check queries GitHub advisories for installed
+dependency versions.
 
 ```sh
 pnpm test:security
 pnpm audit:dependencies
+pnpm audit:malware
 pnpm audit:signatures
 ```
 

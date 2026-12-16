@@ -6,6 +6,19 @@ its locked dependencies, then installs the actual local tarball without saving
 it. The pinned registry copy in the lockfile is only the installation baseline.
 Do not run another build during a measurement.
 
+For a local run with Playwright Chromium instead of system Chrome, use the
+following commands from the repository root in a POSIX shell:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm build
+CI=1 pnpm benchmark:matrix
+```
+
+The fixture uses npm for installation and auditing, so it needs registry
+access. Keep the browser choice consistent across runs.
+
 Each timestamped directory in `.artifacts/matrix` contains the tarball,
 build hash, installed versions, raw rounds, browser bundles and medians.
 The version in a pre-release checkout can still match the last release.

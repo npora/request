@@ -26,6 +26,18 @@ const profile = await api.get('/profile', {
 })
 ```
 
+## Default admission budgets
+
+| Plugin | Default capacity per key | Queue defaults |
+| --- | --- | --- |
+| `concurrencyPlugin()` | 10 simultaneous logical requests | 1000 pending, 30000 ms wait |
+| `rateLimitPlugin()` | 10 attempts per 1000 ms | 1000 pending, 30000 ms wait |
+
+Each plugin defaults to `maxKeys: 1000`. Supply `createKey` on the plugin
+to partition a budget differently. Sharing the same plugin instance across
+clients shares its budget. A retry can require a new rate-limit permit
+while the logical request continues to occupy a concurrency slot.
+
 ## Queue order
 
 Set either priority independently to `'high'`, `'normal'` (default) or
@@ -77,3 +89,8 @@ transport failures according to its configured policy.
 Use an AbortController tied to the current session. Abort before logout or
 account changes so a queued request cannot resume with stale credentials.
 The plugin cannot detect application session changes itself.
+
+For offline reads the capacity check precedes the timeout check. Setting
+both `maxQueue` and `timeout` to zero therefore yields `CONCURRENCY_LIMIT`.
+With available capacity and `timeout: 0`, a disconnected read yields
+`TIMEOUT_ERROR`. A connected request bypasses both checks.

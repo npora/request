@@ -83,3 +83,8 @@ assert.ok(readFileSync(join(root, 'README.md'), 'utf8').includes(
 assert.ok(readFileSync(join(root, 'docs/migration.md'), 'utf8').includes(
   '# Upgrading to ' + stableMajor + '.x'
 ))
+
+const security = readFileSync(join(root, 'SECURITY.md'), 'utf8')
+const supported = [...security.matchAll(/^\| (\d+\.x) \| Yes \|$/gm)].map(match => match[1])
+assert.deepEqual(supported, [stableMajor + '.x'], 'Security policy must match the current major')
+assert.ok(security.includes('latest ' + stableMajor + '.x'), 'Update the security maintenance statement')

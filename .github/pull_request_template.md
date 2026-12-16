@@ -9,7 +9,7 @@ Describe the user-visible result and why the change is needed.
 - [ ] Package checks passed when public API or packaging changed
 - [ ] Browser tests passed when transport or lifecycle behavior changed
 - [ ] Security implications reviewed
-- [ ] Documentation updated
+- [ ] Documentation checked against the API and supported major, including the npm README and website
 - [ ] Changeset added, or an empty changeset explains why no release is needed
 
 ## Public API

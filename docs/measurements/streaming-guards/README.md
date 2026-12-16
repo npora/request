@@ -1,5 +1,9 @@
 # Streaming guards: implementation and measurement evidence
 
+Use the [summary](summary.json) to locate the experiment, then compare
+[before](consumer-before.json) and [after](consumer-after.json) with the same consumer
+entry.
+
 This is an **unreleased candidate based on 1.19.6**, measured from clean commit
 `10292db7f89605bb78512f121c7e60dd9ef05229`. The manifest still says 1.19.6; these are not measurements of the
 already published package. The changeset requests a minor release.

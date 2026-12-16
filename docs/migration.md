@@ -20,6 +20,21 @@ Keep the package-root imports, `createClient`, interceptors and plugin
 4. Roll out a read path first. Never send duplicate production writes for
    comparison. Restore the previous manifest and lockfile together to revert.
 
+### Check the installed version
+
+In an npm project, run these commands from the application root:
+
+```sh
+npm install @npora/request@^2
+npm ls @npora/request
+```
+
+Check the resolved version before using features added in 2.1. Run your
+application's type checks and integration tests, then commit the manifest
+and lockfile together. For component cleanup, see [Vue and React request
+lifetimes](frameworks.md). For a switch from Axios, use the [Axios
+migration guide](axios-migration.md).
+
 ## Migrating from 0.x to 1.x
 
 Version 1.0 freezes the package-root API and removes compatibility surfaces

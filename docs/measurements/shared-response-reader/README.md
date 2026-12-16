@@ -1,5 +1,8 @@
 # Shared response reader measurement
 
+Match the reader workloads in the [baseline](baseline.json) and [after report](after.json). The
+[consumer report](consumer.json) records bundle cost separately.
+
 The Fetch transport now enforces a streaming response's size limit in the same
 reader wrapper that owns cancellation and attempt-timeout cleanup. The parser
 uses the already-bounded body rather than wrapping it again. Previously, bounded

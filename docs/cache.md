@@ -20,6 +20,32 @@ IndexedDB abandons an older asynchronous admission after a matching local
 key/tag invalidation or clear; tiered stores discard invalidated pending reads
 instead of promoting their old values into memory.
 
+## Choose a cache before installing plugins
+
+Use `memoryCachePlugin` for a short-lived, in-process cache. It conflicts
+with `cachePlugin`, so use a separate client when comparing the two.
+The following browser example caches a public catalog for 30 seconds.
+
+```ts
+import { createClient } from '@npora/request/core'
+import { memoryCachePlugin } from '@npora/request/plugins/memory-cache'
+
+const memory = memoryCachePlugin({ ttl: 30_000, maxEntries: 100 })
+const catalog = createClient({
+  baseURL: '/api',
+  fetchOptions: { credentials: 'omit' },
+  extensions: { memoryCache: { enabled: true } }
+}).use(memory)
+
+await catalog.get('/catalog')
+memory.clear()
+```
+
+Without an explicit key, the memory plugin requires omitted credentials
+(`credentials: 'omit'`). An explicit key must distinguish accounts and
+representations. Use the full cache below for tags, persistent stores,
+shared in-flight requests or HTTP revalidation.
+
 ## Shared requests and statistics
 
 Equivalent concurrent cache-enabled requests share one network operation by

@@ -4,6 +4,11 @@ Use one scope per component or session. Share a configured client and pass
 the signal per call. These optional entry points use the lifecycle functions
 provided by the app and never import a framework.
 
+Install `@npora/request@^2.1` in the application. Import the Vue or React
+helper from its own subpath and use the framework already installed in the
+app. The examples use browser-relative URLs. For server rendering, supply
+an absolute API origin and create a separate scope for each incoming request.
+
 ## Plain TypeScript
 
 ```ts

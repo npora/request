@@ -223,11 +223,11 @@ console.log(response.raw)
 | Version | Status | Guidance |
 | --- | --- | --- |
 | `latest` | Current stable 2.x | Recommended for new and existing applications. |
-| Earlier releases `>=1.0.0 <2.0.0` | Historical | Upgrade to `latest` for current fixes and security hardening. |
-| `<1.0.0` | Unsupported | Upgrade immediately; 0.x receives no fixes or security updates. |
+| `1.x` | Historical | Follow the [2.x migration guide](https://github.com/npora/request/blob/main/docs/migration.md) before upgrading. |
+| `<1.0.0` | Unsupported | Upgrade to the current stable release. This line receives no fixes or security updates. |
 
 The current 2.x line is in active maintenance. Backward-compatible fixes ship
-as patch releases; new public capabilities require a minor release, and
+as patch releases. New public capabilities require a minor release, and
 breaking public API changes require a new major version. All published releases
 before `1.0.0` are deprecated.
 

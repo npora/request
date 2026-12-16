@@ -68,6 +68,14 @@ try {
   }
   run(process.execPath, ['capabilities.mjs'])
 
+  if (expectedVersion && expectedVersion === packageManifest.version) {
+    const installedReadme = join(temporaryDirectory, 'node_modules', packageName, 'README.md')
+    assert.ok(
+      readFileSync(installedReadme).equals(readFileSync(join(projectRoot, 'README.md'))),
+      'Published README must match the release source'
+    )
+  }
+
   const installedManifest = JSON.parse(
     readFileSync(
       join(

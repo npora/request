@@ -108,6 +108,43 @@ and TypeScript declarations.
 
 # Client
 
+## requestJSON()
+
+Import this one-shot helper from `@npora/request/lite`. It calls global Fetch
+directly. A client instance, its interceptors and its installed plugins have
+no effect on this call.
+
+```ts
+import { requestJSON } from '@npora/request/lite'
+
+const item = await requestJSON<{ id: number }>('https://example.com/items', {
+  method: 'POST',
+  json: { name: 'Desk' },
+  timeout: 5000,
+  maxResponseSize: 65536
+})
+if (item !== undefined) console.log(item.id)
+```
+
+`JSONOptions` accepts Fetch options except native `body` and `method`, plus
+the following fields.
+
+| Field | Default | Behavior |
+| --- | --- | --- |
+| `method` | `GET` | Choose GET, POST, PUT, PATCH or DELETE. Supplying JSON on GET rejects with `CONFIG_ERROR`. |
+| `json` | omitted | Serialized with `JSON.stringify`. Set the method explicitly for writes. |
+| `timeout` | disabled | Milliseconds, from 0 to 2147483647. Zero disables the timer. |
+| `maxResponseSize` | unlimited | Nonnegative safe integer limiting decoded response bytes. |
+
+The helper supplies `Accept: application/json` and, for a JSON body,
+`Content-Type: application/json` unless the caller sets those headers.
+The result is `Promise<T | undefined>`. A 204, 205 or empty successful
+response yields `undefined`. Invalid nonempty JSON rejects with `PARSER_ERROR`.
+A non-OK response yields `HTTP_ERROR` with its status and no parsed error
+payload. Use the core client for error bodies, retries or runtime schemas.
+
+For existing clients, see the [2.x upgrade checklist](migration.md).
+
 ## createClient()
 
 ```ts
@@ -993,6 +1030,17 @@ hooks and user response interceptors. Response hooks run first so cache-like
 plugins can store the unmodified parsed response and apply user transforms
 exactly once per request.
 
+## Observe the final outcome
+
+Register `hooks.onSettled(context => { ... })` inside a plugin to observe a
+logical request after retry decisions, fallback handling and asynchronous
+error interceptors. Use `context.error` for the final failure and
+`context.response` for the response. A stream can still fail during consumption.
+
+The pipeline waits for promises returned by settled hooks and isolates their
+failures. Keep cleanup bounded. For an asynchronous metrics exporter that
+should run independently, use the [diagnostics plugin](diagnostics.md).
+
 ## Plugin Lifecycle
 
 Each interceptor ID belongs to its registering manager. Inside a plugin,
@@ -1449,8 +1497,8 @@ const request = createClient().use(openTelemetryMetricsPlugin({
 }))
 ```
 
-`semconv` accepts `npora`, `stable`, or `both`. It defaults to `npora` throughout
-1.x so existing dashboards remain unchanged. `stable` emits only the stable
+`semconv` accepts `npora`, `stable`, or `both`. The default is `npora`
+to preserve existing dashboards. `stable` emits only the stable
 HTTP metric, while `both` supports a staged dashboard migration.
 
 | Instrument | Type | Unit | Meaning |

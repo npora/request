@@ -5,6 +5,13 @@ repeats critical contracts against the built and published package.
 
 ## Local checks
 
+Use Node.js 24 and the pnpm version specified by `packageManager` in
+[package.json](../package.json). From the repository root, run
+`pnpm install --frozen-lockfile` once. For documentation-only changes, start
+with the [documentation checks](#documentation-contracts). Run package,
+browser and size checks in sequence to avoid rebuilding `dist` while another
+test reads it.
+
 The [request playground](cloudflare-website.md) is verified separately in
 [npora/online](https://github.com/npora/online/tree/main/request) against its
 pinned library revision.
@@ -208,7 +215,15 @@ This installs from npm with lifecycle scripts disabled, then verifies both ESM
 and CommonJS consumers, including the HTTP session contract above. A scheduled
 GitHub Actions matrix repeats the check on Node.js 22, 24, and 26; it can also
 be started manually with the **Published Package** workflow. Set
-`EXPECTED_PACKAGE_VERSION` to check an exact version rather than `latest`.
+`EXPECTED_PACKAGE_VERSION` to check a published version explicitly. To
+verify the version recorded by a release checkout in a POSIX shell:
+
+```sh
+EXPECTED_PACKAGE_VERSION="$(node -p 'require("./package.json").version')" pnpm test:registry
+```
+
+Before publication, use `pnpm build && pnpm test:package` for the local
+candidate. A registry check only exercises an already published package.
 
 ## Browser checks
 

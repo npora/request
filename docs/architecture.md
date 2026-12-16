@@ -33,6 +33,11 @@ Client defaults + request config
 Failures enter the plugin error hooks and user error interceptors. Retry hooks
 may restart the adapter stage with the same request context.
 
+In 2.1, asynchronous error mapping and fallback processing finish before
+`onSettled`. If a UI shows the wrong error, compare the adapter failure with
+the final intercepted result before changing the retry policy. See the
+[2.x migration checklist](migration.md) and [error reference](errors.md).
+
 ## Responsibilities
 
 ### Client

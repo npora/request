@@ -1,5 +1,9 @@
 # 1.20.0 streaming split experiment
 
+Compare the [static baseline](baseline.json) with the [split candidate](candidate.json). Apply
+the [experiment patch](candidate.patch) only in a disposable checkout of the recorded
+baseline.
+
 Decision: retain static imports. This candidate moves both SSE/NDJSON parsing
 and SSE reconnection behind dynamic imports, preserving existing public method
 signatures. It is an experiment, not a shipped implementation.

@@ -54,6 +54,15 @@ than classifying all workers as unsupported.
 
 ## Reproduce
 
+Use Node.js 24 and OpenSSL for the local suites. From the repository root,
+install the locked development dependencies and the browsers first. Run
+the suites sequentially because browser startup rebuilds `dist`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium firefox webkit
+```
+
 ```sh
 pnpm build
 npm ci --prefix test/edge --ignore-scripts
