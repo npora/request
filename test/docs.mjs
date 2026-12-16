@@ -75,3 +75,11 @@ console.log(`Error code documentation matches all ${checkErrorCodeDocs(root)} pu
 
 const apiCounts = checkApiDocs(root)
 console.log(`API documentation matches ${apiCounts.fields} config fields, ${apiCounts.entrypoints} entrypoints, and ${apiCounts.plugins} plugins.`)
+
+const stableMajor = JSON.parse(readFileSync(join(root, 'package.json'))).version.split('.')[0]
+assert.ok(readFileSync(join(root, 'README.md'), 'utf8').includes(
+  '| `latest` | Current stable ' + stableMajor + '.x |'
+), 'Update the stable line and migration guide before release')
+assert.ok(readFileSync(join(root, 'docs/migration.md'), 'utf8').includes(
+  '# Upgrading to ' + stableMajor + '.x'
+))

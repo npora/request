@@ -18,3 +18,13 @@ Responses and actual server counts are checked. Undici uses request(), not
 Fetch. The browser size case is a minified single GET, not a full client.
 Compare at least three idle-machine runs before investigating sustained
 throughput changes above 5%. Loopback results do not predict WAN latency.
+
+## Published package
+
+Use Node 24, the matching release source and a fresh build. Run
+`node benchmark/matrix/run.mjs --registry` three times in sequence.
+The runner compares the installed registry dist tree with the local build.
+Run `node benchmark/matrix/snapshot.mjs DIR1 DIR2 DIR3 > snapshot.json`
+with the three reported directories. Keep raw results for review. The Git
+status describes the measurement workspace. The tarball hash identifies
+the published package even if the benchmark harness has uncommitted edits.

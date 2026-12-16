@@ -13,6 +13,7 @@ Fetch. Caller cancellation retains precedence for already-aborted requests.
 | Environment | Executable verification | Scope |
 | --- | --- | --- |
 | Node.js 22/24/26 | Runtime CI and installed-package consumers | ESM/CommonJS and HTTP contracts |
+| Deno 2.9.9 and Bun 1.4.5 | `test/edge/portable.mjs` smoke test | Built ESM, injected Fetch, query serialization, JSON and pre-aborted signals only |
 | Chromium, Firefox, WebKit | Playwright | Browser APIs, cookies, serialization, cancellation and streaming |
 | Dedicated Web Worker | Browser suite | Worker imports and request behavior |
 | Service Worker | `browser/tests/service-worker.spec.ts` in all three engines | JSON/schema, multipart, abort, timeout, SSE states, NDJSON, tiered memory cache, form-error helper |

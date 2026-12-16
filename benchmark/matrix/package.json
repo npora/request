@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@npora/request": "1.23.5",
+    "@npora/request": "2.1.0",
     "alova": "3.5.5",
     "axios": "1.22.0",
     "esbuild": "0.28.2",
@@ -13,7 +13,7 @@
     "openapi-fetch": "0.17.0",
     "superagent": "10.4.2",
     "undici": "8.14.1",
-    "wretch": "3.1.0"
+    "wretch": "3.1.1"
   },
   "name": "request-matrix-fixture"
 }

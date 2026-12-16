@@ -1,4 +1,26 @@
-# Migrating from 0.x to 1.x
+# Upgrading to 2.x
+
+[中文升级指南](https://request.npora.live/zh-cn/migration/v2/)
+
+Start with one read-only endpoint on a staging server. Save the previous lockfile.
+Install `@npora/request@^2` and run your type checker, then compare the URL,
+headers, decoded result and error code against your existing integration.
+Keep the package-root imports, `createClient`, interceptors and plugin
+`extensions` configuration. Test both Node and the browser if you use SSR.
+
+1. Verify cancellation during a slow stream and bounded HTTP error bodies.
+   Check that the reader is released even if cancellation never settles.
+2. If adopting [OpenAPI](./openapi.md) or [pagination](./pagination.md),
+   check body and status handling. These optional entry points replace
+   inherited request bodies and HTTP policies. Test query serialization,
+   empty pages and repeated cursors before switching an existing list.
+3. In 2.1, settled observers run after asynchronous error mapping and
+   fallback processing. Verify the final displayed error and cleanup order.
+   Test logout and scope cancellation while a request is in flight.
+4. Roll out a read path first. Never send duplicate production writes for
+   comparison. Restore the previous manifest and lockfile together to revert.
+
+## Migrating from 0.x to 1.x
 
 Version 1.0 freezes the package-root API and removes compatibility surfaces
 that were deprecated during 0.x.

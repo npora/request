@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "version": "0.1.0",
+  "name": "Npora Request Inspector",
+  "description": "Inspect Fetch and XHR resource timings locally on the active tab.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_popup": "popup.html", "default_title": "Inspect request timings" }
+}
