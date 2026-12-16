@@ -62,6 +62,15 @@ jobs:
       - name: Verify package entrypoints
         run: pnpm test:package
 
+      - name: Verify Fetch behavior in Node, Deno and Bun
+        if: matrix.node-version == 24
+        run: |
+          node --test test/inspector.test.mjs
+          node test/edge/portable.mjs
+          npm install --prefix "$RUNNER_TEMP/runtimes" --ignore-scripts --no-save --no-fund --no-audit @deno/linux-x64-glibc@2.9.9 @oven/bun-linux-x64@1.4.5
+          "$RUNNER_TEMP/runtimes/node_modules/@deno/linux-x64-glibc/deno" run --no-config test/edge/portable.mjs
+          "$RUNNER_TEMP/runtimes/node_modules/@oven/bun-linux-x64/bin/bun" test/edge/portable.mjs
+
   quality:
     name: Quality
     runs-on: ubuntu-latest

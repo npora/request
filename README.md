@@ -222,11 +222,11 @@ console.log(response.raw)
 
 | Version | Status | Guidance |
 | --- | --- | --- |
-| `latest` | Current stable 1.x | Recommended for new and existing applications. |
-| Earlier releases `>=1.0.0` | Historical | Upgrade to `latest` for current fixes and security hardening. |
+| `latest` | Current stable 2.x | Recommended for new and existing applications. |
+| Earlier releases `>=1.0.0 <2.0.0` | Historical | Upgrade to `latest` for current fixes and security hardening. |
 | `<1.0.0` | Unsupported | Upgrade immediately; 0.x receives no fixes or security updates. |
 
-The current 1.x line is in active maintenance. Backward-compatible fixes ship
+The current 2.x line is in active maintenance. Backward-compatible fixes ship
 as patch releases; new public capabilities require a minor release, and
 breaking public API changes require a new major version. All published releases
 before `1.0.0` are deprecated.
@@ -639,7 +639,7 @@ const request = createClient().use(openTelemetryMetricsPlugin({
 }))
 ```
 
-The 1.x default, `semconv: 'npora'`, preserves existing dashboards for request
+The default, `semconv: 'npora'`, preserves existing dashboards for request
 duration, active requests, retries, cache hit/miss, rate-limit waits, and
 complete ReadableStream/NDJSON/SSE consumption duration. Use `stable` for the
 OpenTelemetry `http.client.request.duration` metric, or `both` while migrating.
@@ -752,7 +752,8 @@ allowlist, and size budgets.
 - [Configuration reference](https://github.com/npora/request/blob/main/docs/configuration.md)
 - [API reference](https://github.com/npora/request/blob/main/docs/api.md)
 - [Architecture](https://github.com/npora/request/blob/main/docs/architecture.md)
-- [Migration from 0.x](https://github.com/npora/request/blob/main/docs/migration.md)
+- [Local request inspector for Chrome](https://github.com/npora/request/tree/main/tools/request-inspector)
+- [Upgrade to 2.x and legacy migration](https://github.com/npora/request/blob/main/docs/migration.md)
 - [Common workflows](https://github.com/npora/request/blob/main/docs/workflows.md)
 - [Security model](https://github.com/npora/request/blob/main/docs/security.md)
 - [Testing and release gates](https://github.com/npora/request/blob/main/docs/testing.md)
