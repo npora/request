@@ -222,6 +222,12 @@ verify the version recorded by a release checkout in a POSIX shell:
 EXPECTED_PACKAGE_VERSION="$(node -p 'require("./package.json").version')" pnpm test:registry
 ```
 
+When the explicit version equals the checkout's package version, this also
+compares the installed README byte for byte with the checkout. Run that check
+from the release tag. A later documentation change on main can leave the
+manifest version unchanged. Use plain `pnpm test:registry` to exercise the
+current npm release independently of local README edits.
+
 Before publication, use `pnpm build && pnpm test:package` for the local
 candidate. A registry check only exercises an already published package.
 

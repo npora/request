@@ -72,11 +72,10 @@ and run it. The links below select a scenario without sending a request.
 To see how runtime validation works, run the JSON example first, then run
 the schema example and inspect the field-level issues.
 
-The console builds the request client from a pinned commit in this repository
-and sends real requests to the same-origin demo API. Its displayed
-version comes from the package manifest. Existing examples using `https://www.npora.live/api`
-remain supported through the Npora site's compatibility endpoint. Use
-`https://request.npora.live/api` for new examples.
+The console runs a [pinned build](https://request.npora.live/build.json)
+and calls its own demo API. Try [GET /api/user](https://request.npora.live/api/user)
+or browse the [API reference](https://request.npora.live/api/).
+Existing calls to `www.npora.live/api/*` still work.
 
 | Scenario | What to observe |
 | --- | --- |
