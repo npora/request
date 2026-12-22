@@ -33,10 +33,12 @@ node test/docs.mjs
 pnpm test
 ```
 
-Dependency resolution enforces peer compatibility. Keep the OpenTelemetry API
-within both test SDKs' declared peer ranges; the current `~1.9.1` range avoids
-API 1.10 while those SDKs require `<1.10.0`. Review these ranges together when
-updating the observability test dependencies.
+The OpenTelemetry integration tests use API 1.10 and the 3.x trace and
+metrics SDKs. Keep their peer ranges aligned. Dependabot groups these
+development dependencies together. Check the frozen lockfile and run
+`pnpm --filter . peers check` followed by
+`pnpm exec vitest run test/opentelemetry-sdk.integration.test.ts`.
+Keep strict peer checks enabled.
 
 ## Making changes
 

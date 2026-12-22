@@ -6,6 +6,9 @@ For option types, defaults, merge behavior, runtime support, and plugin-owned
 request fields, see the [configuration reference](configuration.md).
 For Node.js proxy, pooling, mTLS, and DNS setup, see the
 [Undici integration guide](undici.md).
+To run a request without configuring a server, open the
+[playground guide](cloudflare-website.md). Its demo endpoints are examples.
+The client works with your own API and has no dependency on the demo service.
 
 ## Find an API
 

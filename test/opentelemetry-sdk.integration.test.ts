@@ -6,10 +6,10 @@ import {
   PeriodicExportingMetricReader
 } from '@opentelemetry/sdk-metrics'
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor
-} from '@opentelemetry/sdk-trace-base'
+} from '@opentelemetry/sdk-trace'
 import { describe, expect, it } from 'vitest'
 import {
   createClient,
@@ -24,8 +24,8 @@ import {
 describe('OpenTelemetry SDK integration', () => {
   it('should export real spans and stable metrics through the official SDK', async () => {
     const spanExporter = new InMemorySpanExporter()
-    const tracerProvider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(spanExporter)]
+    const tracerProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: spanExporter })]
     })
     const metricExporter = new InMemoryMetricExporter(
       AggregationTemporality.CUMULATIVE
@@ -97,8 +97,8 @@ describe('OpenTelemetry SDK integration', () => {
 
   it('should export retry attempts with stable resend telemetry', async () => {
     const spanExporter = new InMemorySpanExporter()
-    const tracerProvider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(spanExporter)]
+    const tracerProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: spanExporter })]
     })
     const metricExporter = new InMemoryMetricExporter(
       AggregationTemporality.CUMULATIVE

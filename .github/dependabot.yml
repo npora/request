@@ -7,7 +7,13 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      opentelemetry-test-sdk:
+        dependency-type: development
+        patterns:
+          - '@opentelemetry/*'
       development-minor-and-patch:
+        exclude-patterns:
+          - '@opentelemetry/*'
         dependency-type: development
         update-types:
           - minor
