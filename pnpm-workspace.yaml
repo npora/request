@@ -10,7 +10,7 @@ minimumReleaseAgeStrict: true
 trustPolicy: no-downgrade
 
 overrides:
-  "vite@>=8.0.0 <8.1.6": "8.1.6"
+  "vite@>=8.0.0 <8.1.7": "8.1.7"
   "launch-editor@<2.14.2": "2.14.2"
   "esbuild@>=0.27.3 <0.28.1": "^0.28.1"
   "postcss@<=8.5.17": "^8.5.18"
