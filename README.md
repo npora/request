@@ -73,7 +73,7 @@ To see how runtime validation works, run the JSON example first, then run
 the schema example and inspect the field-level issues.
 
 The console builds the request client from a pinned commit in this repository
-and makes real same-origin requests to Cloudflare Pages Functions. Its displayed
+and sends real requests to the same-origin demo API. Its displayed
 version comes from the package manifest. Existing examples using `https://www.npora.live/api`
 remain supported through the Npora site's compatibility endpoint. Use
 `https://request.npora.live/api` for new examples.
@@ -97,7 +97,7 @@ use server arrival times; a separate, clearly labelled probe makes
 `Retry-After` recovery observable even when a slow connection never exceeds
 the real limit. Mock users and tokens are demonstration data.
 
-The website, Cloudflare Pages Functions, state Worker, deployment configuration,
+The website, demo API, state service, deployment configuration,
 and website tests are maintained in [npora/online](https://github.com/npora/online/tree/main/request).
 This repository contains the reusable request library, its API documentation,
 package tests, and release workflow. Installing `@npora/request` adds no
